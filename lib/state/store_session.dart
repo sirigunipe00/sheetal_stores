@@ -6,6 +6,7 @@ import 'package:sheetal_stores/models/inventory_item.dart';
 import 'package:sheetal_stores/models/store_account.dart';
 import 'package:sheetal_stores/models/store_history.dart';
 import 'package:sheetal_stores/models/store_order.dart';
+import 'package:sheetal_stores/models/store_suite_models.dart';
 import 'package:sheetal_stores/services/buzzer_service.dart';
 import 'package:sheetal_stores/services/store_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -27,7 +28,22 @@ class StoreSession extends ChangeNotifier {
   StoreAccount? account;
   List<StoreOrder> orders = const [];
   List<StoreOrder> deliveredToday = const [];
+  List<StoreRider> riders = const [];
   int focusIncoming = 0;
+
+  List<StoreRider> get approvedRiders =>
+      riders.where((r) => r.isApproved).toList();
+
+  List<StoreRider> get pendingRiders =>
+      riders.where((r) => r.isPending).toList();
+
+  StoreRider? riderById(String? id) {
+    if (id == null || id.isEmpty) return null;
+    for (final r in riders) {
+      if (r.id == id) return r;
+    }
+    return null;
+  }
 
   RealtimeChannel? _channel;
   Timer? _ticker;
@@ -318,6 +334,7 @@ class StoreSession extends ChangeNotifier {
       final matchesFilter = switch (inventoryFilter) {
         InventoryFilter.all => true,
         InventoryFilter.inStock => nextItem.inStock,
+        InventoryFilter.lowStock => nextItem.isLowStock,
         InventoryFilter.outOfStock => !nextItem.inStock,
       };
       if (matchesFilter) {
@@ -346,6 +363,7 @@ class StoreSession extends ChangeNotifier {
     String? unit,
     String? imageUrl,
     String? description,
+    String? barcode,
   }) async {
     inventoryError = null;
     notifyListeners();
@@ -358,6 +376,7 @@ class StoreSession extends ChangeNotifier {
         unit: unit,
         imageUrl: imageUrl,
         description: description,
+        barcode: barcode,
       );
       await reloadInventory();
       return created;
@@ -367,6 +386,9 @@ class StoreSession extends ChangeNotifier {
       rethrow;
     }
   }
+
+  Future<InventoryItem?> findProductByBarcode(String code) =>
+      _repo.findProductByBarcode(code);
 
   bool get autoAccept => account?.autoAccept ?? false;
 
@@ -459,15 +481,105 @@ class StoreSession extends ChangeNotifier {
       final results = await Future.wait([
         _repo.fetchOpenOrders(warehouseId),
         _repo.fetchDeliveredToday(warehouseId),
+        _repo.fetchStoreRiders().catchError((_) => riders),
       ]);
-      _applyOrders(results[0]);
-      deliveredToday = results[1];
+      _applyOrders(results[0] as List<StoreOrder>);
+      deliveredToday = results[1] as List<StoreOrder>;
+      riders = results[2] as List<StoreRider>;
       error = null;
     } catch (failure) {
       error = explainError(failure);
     }
     notifyListeners();
   }
+
+  Future<List<StoreRider>> reloadRiders() async {
+    final list = await _repo.fetchStoreRiders();
+    riders = list;
+    notifyListeners();
+    return list;
+  }
+
+  Future<void> reviewRider({
+    required String driverId,
+    required String action,
+    String? reason,
+  }) async {
+    await _repo.reviewRider(driverId: driverId, action: action, reason: reason);
+    await reloadRiders();
+  }
+
+  Future<void> assignOrderDriver({
+    required String orderId,
+    required String driverId,
+  }) async {
+    acting = true;
+    notifyListeners();
+    try {
+      await _repo.assignOrderDriver(orderId: orderId, driverId: driverId);
+      await refresh();
+    } finally {
+      acting = false;
+      notifyListeners();
+    }
+  }
+
+  Future<HistoryPage> fetchDeliveredOrdersPage({
+    int offset = 0,
+    int limit = 20,
+  }) async {
+    final warehouseId = account?.warehouseId;
+    if (warehouseId == null || warehouseId.isEmpty) {
+      return const HistoryPage(rows: [], hasMore: false);
+    }
+    return _repo.fetchStoreOrdersPage(
+      warehouseId: warehouseId,
+      statusFilter: OrderStatusFilter.delivered,
+      range: HistoryRange.all,
+      offset: offset,
+      limit: limit,
+    );
+  }
+
+  Future<OrderExtras> fetchOrderExtras(String orderId) =>
+      _repo.fetchOrderExtras(orderId);
+
+  Future<List<StoreOrder>> fetchRiderOrders(String driverId) =>
+      _repo.fetchRiderOrders(driverId);
+
+  Future<List<RiderDocument>> fetchRiderDocuments(String driverId) =>
+      _repo.fetchRiderDocuments(driverId);
+
+  Future<StockLogEntry> logInwardStock({
+    required int productId,
+    required int qty,
+    String source = 'Store Inward Scan',
+  }) async {
+    final entry = await _repo.logInwardStock(
+      productId: productId,
+      qty: qty,
+      source: source,
+    );
+    unawaited(reloadInventory());
+    return entry;
+  }
+
+  Future<List<StockLogEntry>> fetchStockLogs({int limit = 30}) =>
+      _repo.fetchStockLogs(limit: limit);
+
+  Future<List<TeamMember>> fetchTeamMembers() => _repo.fetchTeamMembers();
+
+  Future<ReportsSnapshot> fetchReportsSnapshot() =>
+      _repo.fetchReportsSnapshot();
+
+  Future<StoreAnalytics> fetchAnalytics({int days = 7}) =>
+      _repo.fetchAnalytics(days: days);
+
+  Future<TopProductsReport> fetchTopProducts({
+    int days = 30,
+    String? category,
+  }) =>
+      _repo.fetchTopProducts(days: days, category: category);
 
   Future<String> accept(StoreOrder order) async {
     return _respond(order, 'accept');
@@ -573,6 +685,24 @@ class StoreSession extends ChangeNotifier {
             if (current == null || current.autoAccept == enabled) return;
             account = current.copyWith(autoAccept: enabled);
             notifyListeners();
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'drivers',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'warehouse_id',
+            value: warehouseId,
+          ),
+          callback: (payload) {
+            unawaited(reloadRiders());
+            final status =
+                payload.newRecord['verification_status']?.toString().toLowerCase();
+            if (status == 'pending_review') {
+              unawaited(_buzzer.pingOnce());
+            }
           },
         )
         .subscribe();

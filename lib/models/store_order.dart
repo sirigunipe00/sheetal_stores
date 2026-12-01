@@ -49,8 +49,16 @@ class StoreOrder {
     this.handlingFee = 0,
     this.invoiceNumber,
     this.driverId,
+    this.driverName,
+    this.driverPhone,
+    this.driverVehicleNumber,
     this.rejectReason,
     this.packedAt,
+    this.storeRespondedAt,
+    this.updatedAt,
+    this.driverAssignedAt,
+    this.pickedUpAt,
+    this.deliveredAt,
   });
 
   /// Store staff must accept or reject inside this window.
@@ -74,8 +82,18 @@ class StoreOrder {
   final DateTime assignedAt;
   final List<StoreOrderItem> items;
   final String? driverId;
+  final String? driverName;
+  final String? driverPhone;
+  final String? driverVehicleNumber;
   final String? rejectReason;
   final DateTime? packedAt;
+  final DateTime? storeRespondedAt;
+  final DateTime? updatedAt;
+  final DateTime? driverAssignedAt;
+  final DateTime? pickedUpAt;
+  final DateTime? deliveredAt;
+
+  bool get isDelivered => status.toLowerCase() == 'delivered';
 
   bool get isPacked => packedAt != null;
 
@@ -171,10 +189,32 @@ class StoreOrder {
       driverId: (driver == null || driver.isEmpty || driver == 'null')
           ? null
           : driver,
+      driverName: _driverField(map, 'full_name', 'driver_name'),
+      driverPhone: _driverField(map, 'phone', 'driver_phone'),
+      driverVehicleNumber: _driverField(map, 'vehicle_number', 'driver_vehicle_number'),
       rejectReason: map['store_reject_reason']?.toString(),
       packedAt: _parseTime(map['store_packed_at']),
+      storeRespondedAt: _parseTime(map['store_responded_at']),
+      updatedAt: _parseTime(map['updated_at']),
+      driverAssignedAt: _parseTime(map['driver_assigned_at']),
+      pickedUpAt: _parseTime(map['picked_up_at']),
+      deliveredAt: _parseTime(map['delivered_at']),
     );
   }
+}
+
+String? _driverField(
+  Map<String, dynamic> map,
+  String nestedKey,
+  String flatKey,
+) {
+  final nested = map['drivers'];
+  if (nested is Map) {
+    final v = nested[nestedKey]?.toString().trim();
+    if (v != null && v.isNotEmpty) return v;
+  }
+  final flat = map[flatKey]?.toString().trim();
+  return (flat != null && flat.isNotEmpty) ? flat : null;
 }
 
 String _addressOf(Map<String, dynamic> map) {

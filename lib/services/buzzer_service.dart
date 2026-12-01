@@ -59,5 +59,13 @@ class BuzzerService {
     } catch (_) {}
   }
 
+  /// Single non-looping alert for new delivery partner registration requests.
+  Future<void> pingOnce() async {
+    try {
+      await SystemSound.play(SystemSoundType.alert);
+      await HapticFeedback.heavyImpact();
+    } catch (_) {}
+  }
+
   bool get isPlaying => _playing;
 }

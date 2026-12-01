@@ -8,6 +8,7 @@ class AppColors {
   static const primaryDark = Color(0xFFD43375);
   static const hotPink = Color(0xFFEC5BB0);
   static const plum = Color(0xFF2D1A4F);
+  static const ink = Color(0xFF1E1726);
   static const purple = Color(0xFF583090);
   static const muted = Color(0xFF6B5F85);
   static const page = Color(0xFFFFF7FB);

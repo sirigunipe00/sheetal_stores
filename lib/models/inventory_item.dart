@@ -1,15 +1,17 @@
-enum InventoryFilter { all, inStock, outOfStock }
+enum InventoryFilter { all, inStock, lowStock, outOfStock }
 
 extension InventoryFilterX on InventoryFilter {
   String get label => switch (this) {
         InventoryFilter.all => 'All',
         InventoryFilter.inStock => 'In stock',
+        InventoryFilter.lowStock => 'Low stock',
         InventoryFilter.outOfStock => 'Out of stock',
       };
 
   String get rpcKey => switch (this) {
         InventoryFilter.all => 'all',
         InventoryFilter.inStock => 'in_stock',
+        InventoryFilter.lowStock => 'low_stock',
         InventoryFilter.outOfStock => 'out_of_stock',
       };
 }
@@ -39,6 +41,9 @@ class InventoryItem {
 
   /// Matches the customer catalog rule: available AND stockQty > 0.
   bool get inStock => isAvailable && stockQty > 0;
+
+  /// Low stock threshold matching store_list_inventory (1..20).
+  bool get isLowStock => inStock && stockQty <= 20;
 
   InventoryItem copyWith({
     int? stockQty,
@@ -79,12 +84,14 @@ class InventorySummary {
   const InventorySummary({
     this.total = 0,
     this.inStock = 0,
+    this.lowStock = 0,
     this.outOfStock = 0,
     this.units = 0,
   });
 
   final int total;
   final int inStock;
+  final int lowStock;
   final int outOfStock;
   final int units;
 
@@ -92,6 +99,7 @@ class InventorySummary {
     return InventorySummary(
       total: _asInt(map['total']),
       inStock: _asInt(map['in_stock']),
+      lowStock: _asInt(map['low_stock']),
       outOfStock: _asInt(map['out_of_stock']),
       units: _asInt(map['units']),
     );

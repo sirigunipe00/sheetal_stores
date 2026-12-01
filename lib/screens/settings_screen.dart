@@ -11,49 +11,169 @@ class SettingsScreen extends StatelessWidget {
     final session = StoreScope.of(context);
     final account = session.account;
     if (account == null) return const SizedBox.shrink();
+
+    final locationLine = [
+      if (account.warehouseCity.isNotEmpty) account.warehouseCity,
+      if (account.warehouseName.isNotEmpty) account.warehouseName,
+    ].join(' • ');
+
+    final phoneText = (account.phone != null && account.phone!.trim().isNotEmpty)
+        ? account.phone!.trim()
+        : (account.warehousePhone.isNotEmpty ? account.warehousePhone : '—');
+
+    final emailText = (account.email != null && account.email!.trim().isNotEmpty)
+        ? account.email!.trim()
+        : '—';
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            gradient: AppColors.headerGradient,
-            borderRadius: BorderRadius.circular(22),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                account.warehouseName,
-                style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                account.warehouseCode,
-                style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w800),
-              ),
-              if (account.warehouseAddress.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Text(
-                  account.warehouseAddress,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-                ),
-              ],
-            ],
+        const Text(
+          'Settings',
+          style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 2),
+        const Text(
+          'Warehouse Dashboard • Configuration',
+          style: TextStyle(
+            color: AppColors.muted,
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
           ),
         ),
         const SizedBox(height: 16),
         Material(
           color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 52,
+                  height: 52,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    Icons.warehouse_outlined,
+                    color: AppColors.primary,
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              account.warehouseCode.isNotEmpty
+                                  ? 'Warehouse ${account.warehouseCode}'
+                                  : account.warehouseName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.online.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: AppColors.online.withValues(alpha: 0.4),
+                              ),
+                            ),
+                            child: const Text(
+                              '• Active',
+                              style: TextStyle(
+                                color: AppColors.online,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      if (locationLine.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.location_on_outlined,
+                              size: 14,
+                              color: AppColors.muted,
+                            ),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Text(
+                                locationLine,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppColors.muted,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 12.5,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 22),
+        const Text(
+          'Warehouse Details',
+          style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 12),
+        _DetailField(label: 'Warehouse Name', value: account.warehouseName),
+        const SizedBox(height: 12),
+        _DetailField(label: 'Manager', value: account.fullName),
+        const SizedBox(height: 12),
+        _DetailField(label: 'Email', value: emailText),
+        const SizedBox(height: 12),
+        _DetailField(label: 'Phone', value: phoneText),
+        const SizedBox(height: 22),
+        const Text(
+          'Preferences',
+          style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 12),
+        Material(
+          color: Colors.white,
           borderRadius: BorderRadius.circular(18),
           child: SwitchListTile(
             value: account.autoAccept,
-            activeThumbColor: AppColors.online,
-            title: const Text('Auto-accept', style: TextStyle(fontWeight: FontWeight.w800)),
+            activeTrackColor: AppColors.primary,
+            secondary: const Icon(
+              Icons.notifications_active_outlined,
+              color: AppColors.ink,
+            ),
+            title: const Text(
+              'Auto-accept Orders',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
             subtitle: const Text(
-              'After 60 seconds with no tap, incoming orders are accepted and sent to delivery partners.',
-              style: TextStyle(fontWeight: FontWeight.w600, height: 1.35),
+              'Auto-accept after 60s if no staff taps Accept',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
             onChanged: (value) async {
               try {
@@ -61,41 +181,75 @@ class SettingsScreen extends StatelessWidget {
               } catch (_) {
                 if (!context.mounted) return;
                 final message = session.error ?? 'Could not update auto-accept.';
-                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(message)));
               }
             },
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Material(
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
-          child: Column(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.volume_up_rounded, color: AppColors.primary),
-                title: const Text('Test buzzer', style: TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: const Text('Plays the new-order alarm'),
-                onTap: () async {
-                  await BuzzerService.instance.start();
-                  await Future<void>.delayed(const Duration(seconds: 2));
-                  if (session.pending.isEmpty) await BuzzerService.instance.stop();
-                },
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.person_outline_rounded),
-                title: Text(account.fullName, style: const TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text(account.email ?? account.phone ?? 'Store staff'),
-              ),
-            ],
+          child: ListTile(
+            leading: const Icon(Icons.volume_up_outlined, color: AppColors.ink),
+            title: const Text(
+              'Test Order Buzzer',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+            subtitle: const Text(
+              'Plays the incoming order alert sound',
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+            onTap: () async {
+              await BuzzerService.instance.start();
+              await Future<void>.delayed(const Duration(seconds: 2));
+              if (session.pending.isEmpty) await BuzzerService.instance.stop();
+            },
           ),
         ),
-        const SizedBox(height: 18),
-        OutlinedButton.icon(
-          onPressed: session.logout,
-          icon: const Icon(Icons.logout_rounded),
-          label: const Text('Sign out'),
+      ],
+    );
+  }
+}
+
+class _DetailField extends StatelessWidget {
+  const _DetailField({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: const TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w800,
+            color: AppColors.ink,
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEBEAE8),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFDAD8D5)),
+          ),
+          child: Text(
+            value.isEmpty ? '—' : value,
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: AppColors.ink,
+            ),
+          ),
         ),
       ],
     );

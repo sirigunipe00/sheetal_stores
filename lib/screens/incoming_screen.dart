@@ -6,7 +6,7 @@ import 'package:sheetal_stores/state/store_scope.dart';
 import 'package:sheetal_stores/widgets/order_card.dart';
 import 'package:sheetal_stores/widgets/packing_empty_illustration.dart';
 
-enum _OrderStage { incoming, preparing, ready, outForDelivery, delivered }
+enum _OrderStage { preparing, ready, outForDelivery }
 
 class IncomingScreen extends StatefulWidget {
   const IncomingScreen({super.key});
@@ -16,7 +16,7 @@ class IncomingScreen extends StatefulWidget {
 }
 
 class _IncomingScreenState extends State<IncomingScreen> {
-  _OrderStage _stage = _OrderStage.incoming;
+  _OrderStage _stage = _OrderStage.preparing;
   int _seenFocus = 0;
 
   @override
@@ -25,7 +25,7 @@ class _IncomingScreenState extends State<IncomingScreen> {
     final focus = StoreScope.of(context).focusIncoming;
     if (focus != _seenFocus) {
       _seenFocus = focus;
-      _stage = _OrderStage.incoming;
+      _stage = _OrderStage.preparing;
     }
   }
 
@@ -34,24 +34,20 @@ class _IncomingScreenState extends State<IncomingScreen> {
     final session = StoreScope.of(context);
     final pending = session.pending;
     final preparing = session.preparing;
+    final preparingAll = [...pending, ...preparing];
     final ready = session.readyForPickup;
     final out = session.outForDelivery;
-    final delivered = session.deliveredToday;
 
     final rows = switch (_stage) {
-      _OrderStage.incoming => pending,
-      _OrderStage.preparing => preparing,
+      _OrderStage.preparing => preparingAll,
       _OrderStage.ready => ready,
       _OrderStage.outForDelivery => out,
-      _OrderStage.delivered => delivered,
     };
 
     final tabs = [
-      (_OrderStage.incoming, 'Incoming', pending.length),
-      (_OrderStage.preparing, 'Preparing', preparing.length),
+      (_OrderStage.preparing, 'Preparing', preparingAll.length),
       (_OrderStage.ready, 'Ready', ready.length),
-      (_OrderStage.outForDelivery, 'Out for delivery', out.length),
-      (_OrderStage.delivered, 'Delivered', delivered.length),
+      (_OrderStage.outForDelivery, 'Picked Up', out.length),
     ];
 
     return Column(
@@ -81,7 +77,7 @@ class _IncomingScreenState extends State<IncomingScreen> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
               children: [
-                if (_stage == _OrderStage.incoming) ...[
+                if (_stage == _OrderStage.preparing && pending.isNotEmpty) ...[
                   if (session.autoAccept)
                     const _Note(
                       icon: Icons.timer_outlined,
@@ -90,7 +86,7 @@ class _IncomingScreenState extends State<IncomingScreen> {
                   else
                     const _Note(
                       icon: Icons.campaign_outlined,
-                      text: 'Accept or reject each order within 60 seconds. If the timer runs out, the order moves to the next nearest store.',
+                      text: 'Accept or reject new orders within 60 seconds. Once accepted, pack and mark ready right here.',
                     ),
                   const SizedBox(height: 12),
                 ],
@@ -102,14 +98,28 @@ class _IncomingScreenState extends State<IncomingScreen> {
                   _emptyFor(_stage)
                 else
                   for (final order in rows) ...[
-                    OrderCard(
-                      order: order,
-                      acting: session.acting,
-                      showTimer: _stage == _OrderStage.incoming,
-                      autoAccept: session.autoAccept,
-                      onAccept: _stage == _OrderStage.incoming ? () => _accept(context, order) : null,
-                      onReject: _stage == _OrderStage.incoming ? () => _reject(context, order) : null,
-                      onPacked: _stage == _OrderStage.preparing ? () => _markReady(context, order) : null,
+                    Builder(
+                      builder: (context) {
+                        final isPending = !order.isStoreAccepted;
+                        return OrderCard(
+                          order: order,
+                          acting: session.acting,
+                          showTimer: isPending,
+                          autoAccept: session.autoAccept,
+                          approvedRiders: session.approvedRiders,
+                          assignedRider: session.riderById(order.driverId),
+                          onAssignRider: (!isPending &&
+                                  (_stage == _OrderStage.preparing ||
+                                      _stage == _OrderStage.ready))
+                              ? (driverId) => _assignRider(context, order, driverId)
+                              : null,
+                          onAccept: isPending ? () => _accept(context, order) : null,
+                          onReject: isPending ? () => _reject(context, order) : null,
+                          onPacked: (!isPending && _stage == _OrderStage.preparing)
+                              ? () => _markReady(context, order)
+                              : null,
+                        );
+                      },
                     ),
                     const SizedBox(height: 12),
                   ],
@@ -122,13 +132,9 @@ class _IncomingScreenState extends State<IncomingScreen> {
   }
 
   Widget _emptyFor(_OrderStage stage) => switch (stage) {
-        _OrderStage.incoming => const _Empty(
-            title: 'No incoming orders right now!',
-            body: 'New orders for this store will appear here with a buzzer alert.',
-          ),
         _OrderStage.preparing => const _Empty(
             title: 'No orders are currently being prepared!',
-            body: 'Accepted orders show up here until you mark packing completed.',
+            body: 'New and accepted orders appear here until you mark packing completed.',
           ),
         _OrderStage.ready => const _Empty(
             title: 'No orders are ready for pickup!',
@@ -138,18 +144,39 @@ class _IncomingScreenState extends State<IncomingScreen> {
             title: 'No orders are out for delivery!',
             body: 'Orders picked up by a delivery partner appear here until delivered.',
           ),
-        _OrderStage.delivered => const _Empty(
-            title: 'No delivered orders today yet!',
-            body: 'Orders delivered by delivery partners today show up here.',
-          ),
       };
 
   Future<void> _markReady(BuildContext context, StoreOrder order) async {
     final session = StoreScope.of(context);
     await markPacked(context, order);
     if (!mounted) return;
-    if (session.preparing.isEmpty) {
+    if (session.pending.isEmpty && session.preparing.isEmpty) {
       setState(() => _stage = _OrderStage.ready);
+    }
+  }
+
+  Future<void> _assignRider(
+    BuildContext context,
+    StoreOrder order,
+    String driverId,
+  ) async {
+    final session = StoreScope.of(context);
+    try {
+      await session.assignOrderDriver(orderId: order.id, driverId: driverId);
+      if (!context.mounted) return;
+      final rider = session.riderById(driverId);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            rider != null
+                ? 'Assigned ${rider.fullName} to #${order.orderNumber}.'
+                : 'Rider assigned to #${order.orderNumber}.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     }
   }
 
@@ -159,9 +186,6 @@ class _IncomingScreenState extends State<IncomingScreen> {
       final message = await session.accept(order);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-      if (session.pending.isEmpty && mounted) {
-        setState(() => _stage = _OrderStage.preparing);
-      }
     } catch (_) {}
   }
 

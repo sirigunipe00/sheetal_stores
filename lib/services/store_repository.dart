@@ -2,6 +2,7 @@ import 'package:sheetal_stores/models/inventory_item.dart';
 import 'package:sheetal_stores/models/store_account.dart';
 import 'package:sheetal_stores/models/store_history.dart';
 import 'package:sheetal_stores/models/store_order.dart';
+import 'package:sheetal_stores/models/store_suite_models.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class StoreRespondResult {
@@ -270,6 +271,7 @@ class StoreRepository {
     String? unit,
     String? imageUrl,
     String? description,
+    String? barcode,
   }) async {
     final raw = await _db.rpc('store_create_product', params: {
       'p_name': name.trim(),
@@ -279,10 +281,177 @@ class StoreRepository {
       if (unit != null && unit.trim().isNotEmpty) 'p_unit': unit.trim(),
       if (imageUrl != null && imageUrl.trim().isNotEmpty) 'p_image_url': imageUrl.trim(),
       if (description != null && description.trim().isNotEmpty) 'p_description': description.trim(),
+      if (barcode != null && barcode.trim().isNotEmpty) 'p_barcode': barcode.trim(),
     });
     if (raw is! Map) {
       throw Exception('Could not create product.');
     }
     return InventoryItem.fromMap(Map<String, dynamic>.from(raw));
+  }
+
+  Future<InventoryItem?> findProductByBarcode(String code) async {
+    final raw = await _db.rpc(
+      'store_find_product_by_barcode',
+      params: {'p_code': code.trim()},
+    );
+    if (raw is! Map) return null;
+    return InventoryItem.fromMap(Map<String, dynamic>.from(raw));
+  }
+
+  Future<List<StoreRider>> fetchStoreRiders() async {
+    final raw = await _db.rpc('store_list_riders');
+    if (raw is! List) return const [];
+    return [
+      for (final row in raw)
+        if (row is Map) StoreRider.fromMap(Map<String, dynamic>.from(row)),
+    ];
+  }
+
+  Future<void> reviewRider({
+    required String driverId,
+    required String action,
+    String? reason,
+  }) async {
+    await _db.rpc('store_review_rider', params: {
+      'p_driver_id': driverId,
+      'p_action': action,
+      if (reason != null && reason.trim().isNotEmpty) 'p_reason': reason.trim(),
+    });
+  }
+
+  Future<void> assignOrderDriver({
+    required String orderId,
+    required String driverId,
+  }) async {
+    await _db.rpc('store_assign_order_driver', params: {
+      'p_order_id': orderId,
+      'p_driver_id': driverId,
+    });
+  }
+
+  Future<List<RiderDocument>> fetchRiderDocuments(String driverId) async {
+    Object? rpcError;
+    try {
+      final raw = await _db.rpc(
+        'store_rider_documents',
+        params: {'p_driver_id': driverId},
+      );
+      if (raw is List) {
+        return [
+          for (final row in raw)
+            if (row is Map)
+              RiderDocument.fromMap(Map<String, dynamic>.from(row)),
+        ];
+      }
+    } catch (e) {
+      rpcError = e;
+    }
+    try {
+      final rows = await _db
+          .from('driver_documents')
+          .select('doc_type, file_name, public_url, storage_path, created_at')
+          .eq('driver_id', driverId)
+          .order('created_at', ascending: false);
+      return [
+        for (final row in rows as List)
+          if (row is Map) RiderDocument.fromMap(Map<String, dynamic>.from(row)),
+      ];
+    } catch (e) {
+      throw Exception(
+        'Could not load KYC documents: ${rpcError ?? e}',
+      );
+    }
+  }
+
+  Future<List<StoreOrder>> fetchRiderOrders(
+    String driverId, {
+    int limit = 30,
+  }) async {
+    final raw = await _db.rpc('store_rider_orders', params: {
+      'p_driver_id': driverId,
+      'p_limit': limit,
+    });
+    if (raw is! List) return const [];
+    return _asOrders(raw);
+  }
+
+  Future<OrderExtras> fetchOrderExtras(String orderId) async {
+    final raw = await _db.rpc('store_order_extras', params: {'p_order_id': orderId});
+    if (raw is! Map) {
+      throw Exception('Could not load order details.');
+    }
+    return OrderExtras.fromMap(Map<String, dynamic>.from(raw));
+  }
+
+  Future<StockLogEntry> logInwardStock({
+    required int productId,
+    required int qty,
+    String source = 'Store Inward Scan',
+  }) async {
+    final raw = await _db.rpc('store_log_inward_stock', params: {
+      'p_product_id': productId,
+      'p_qty': qty,
+      'p_source': source,
+    });
+    if (raw is! Map) {
+      throw Exception('Could not log inward stock.');
+    }
+    return StockLogEntry.fromMap(Map<String, dynamic>.from(raw));
+  }
+
+  Future<List<StockLogEntry>> fetchStockLogs({int limit = 30}) async {
+    final raw = await _db.rpc('store_list_stock_logs', params: {
+      'p_limit': limit,
+    });
+    if (raw is! List) return const [];
+    return [
+      for (final row in raw)
+        if (row is Map) StockLogEntry.fromMap(Map<String, dynamic>.from(row)),
+    ];
+  }
+
+  Future<List<TeamMember>> fetchTeamMembers() async {
+    final raw = await _db.rpc('store_team_members');
+    if (raw is! List) return const [];
+    return [
+      for (final row in raw)
+        if (row is Map) TeamMember.fromMap(Map<String, dynamic>.from(row)),
+    ];
+  }
+
+  Future<ReportsSnapshot> fetchReportsSnapshot() async {
+    final raw = await _db.rpc('store_reports_snapshot');
+    if (raw is! Map) {
+      throw Exception('Could not load reports.');
+    }
+    return ReportsSnapshot.fromMap(Map<String, dynamic>.from(raw));
+  }
+
+  Future<StoreAnalytics> fetchAnalytics({int days = 7}) async {
+    final raw = await _db.rpc('store_analytics', params: {'p_days': days});
+    if (raw is! Map) {
+      throw Exception('Could not load analytics.');
+    }
+    return StoreAnalytics.fromMap(Map<String, dynamic>.from(raw));
+  }
+
+  Future<TopProductsReport> fetchTopProducts({
+    int days = 30,
+    String? category,
+  }) async {
+    final raw = await _db.rpc('store_top_products', params: {
+      'p_days': days,
+      if (category != null && category.trim().isNotEmpty)
+        'p_category': category.trim(),
+    });
+    if (raw is! Map) {
+      return const TopProductsReport(
+        totalUnits: 0,
+        totalRevenue: 0,
+        categories: [],
+        items: [],
+      );
+    }
+    return TopProductsReport.fromMap(Map<String, dynamic>.from(raw));
   }
 }

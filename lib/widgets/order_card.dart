@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:sheetal_stores/core/app_colors.dart';
 import 'package:sheetal_stores/core/format.dart';
 import 'package:sheetal_stores/models/store_order.dart';
+import 'package:sheetal_stores/models/store_suite_models.dart';
 import 'package:sheetal_stores/screens/order_detail_screen.dart';
 import 'package:sheetal_stores/widgets/invoice_actions.dart';
 import 'package:sheetal_stores/widgets/order_progress.dart';
@@ -14,6 +15,9 @@ class OrderCard extends StatelessWidget {
     this.onAccept,
     this.onReject,
     this.onPacked,
+    this.approvedRiders = const [],
+    this.assignedRider,
+    this.onAssignRider,
     this.showTimer = false,
     this.autoAccept = false,
   });
@@ -23,6 +27,9 @@ class OrderCard extends StatelessWidget {
   final VoidCallback? onAccept;
   final VoidCallback? onReject;
   final VoidCallback? onPacked;
+  final List<StoreRider> approvedRiders;
+  final StoreRider? assignedRider;
+  final ValueChanged<String>? onAssignRider;
   final bool showTimer;
   final bool autoAccept;
 
@@ -44,7 +51,9 @@ class OrderCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         onTap: () {
           Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => OrderDetailScreen(orderId: order.id)),
+            MaterialPageRoute(
+              builder: (_) => OrderDetailScreen(orderId: order.id, fallback: order),
+            ),
           );
         },
         child: Padding(
@@ -102,6 +111,56 @@ class OrderCard extends StatelessWidget {
               if (order.isAcceptedOpen) ...[
                 const SizedBox(height: 14),
                 OrderProgress(order: order),
+              ],
+              if (order.isPacked && order.packedAt != null) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Icon(Icons.check_circle_rounded, size: 15, color: AppColors.online),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Accepted & Packed at ${_shortTime(order.packedAt!)} • Inventory Stock Deducted',
+                        style: const TextStyle(
+                          color: AppColors.online,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (order.isAcceptedOpen && !order.isPickedUp && onAssignRider != null) ...[
+                const SizedBox(height: 12),
+                _RiderDropdown(
+                  approvedRiders: approvedRiders,
+                  selectedRiderId: order.driverId,
+                  assignedRider: assignedRider,
+                  acting: acting,
+                  onChanged: onAssignRider!,
+                ),
+              ] else if (order.hasPartner && assignedRider != null) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF6F5FA),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.two_wheeler_rounded, size: 17, color: AppColors.purple),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Rider: ${assignedRider!.dropdownLabel}',
+                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ],
               if (order.isStoreAccepted) ...[
                 const SizedBox(height: 12),
@@ -172,15 +231,116 @@ class MarkPackedButton extends StatelessWidget {
       width: double.infinity,
       child: FilledButton.icon(
         onPressed: acting ? null : onPressed,
-        icon: const Icon(Icons.inventory_2_rounded),
-        label: const Text('Packing completed · Mark Ready'),
+        icon: const Icon(Icons.check_circle_outline_rounded),
+        label: const Text('Mark Ready (Deducts Stock)'),
         style: FilledButton.styleFrom(
-          backgroundColor: AppColors.purple,
+          backgroundColor: AppColors.online,
           minimumSize: const Size.fromHeight(48),
         ),
       ),
     );
   }
+}
+
+class _RiderDropdown extends StatelessWidget {
+  const _RiderDropdown({
+    required this.approvedRiders,
+    required this.selectedRiderId,
+    required this.assignedRider,
+    required this.acting,
+    required this.onChanged,
+  });
+
+  final List<StoreRider> approvedRiders;
+  final String? selectedRiderId;
+  final StoreRider? assignedRider;
+  final bool acting;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasSelectedInList =
+        selectedRiderId != null && approvedRiders.any((r) => r.id == selectedRiderId);
+
+    if (approvedRiders.isEmpty && assignedRider == null) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF6F5FA),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.line),
+        ),
+        child: const Row(
+          children: [
+            Icon(Icons.two_wheeler_rounded, size: 17, color: AppColors.muted),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'No approved riders for this store yet. Approve riders in Store → Riders Data.',
+                style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600, fontSize: 12.5),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return InputDecorator(
+      decoration: InputDecoration(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+        filled: true,
+        fillColor: const Color(0xFFF9F8FC),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.line),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(
+            color: selectedRiderId != null ? const Color(0xFF2563EB) : AppColors.line,
+            width: selectedRiderId != null ? 1.4 : 1,
+          ),
+        ),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String>(
+          value: hasSelectedInList ? selectedRiderId : null,
+          isExpanded: true,
+          isDense: true,
+          hint: Text(
+            assignedRider != null
+                ? 'Rider: ${assignedRider!.dropdownLabel}'
+                : 'Assign store rider...',
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: AppColors.ink),
+            overflow: TextOverflow.ellipsis,
+          ),
+          items: [
+            for (final rider in approvedRiders)
+              DropdownMenuItem<String>(
+                value: rider.id,
+                child: Text(
+                  'Rider: ${rider.dropdownLabel}${rider.isOnline ? ' • Online' : ''}',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+          ],
+          onChanged: acting
+              ? null
+              : (id) {
+                  if (id != null && id != selectedRiderId) onChanged(id);
+                },
+        ),
+      ),
+    );
+  }
+}
+
+String _shortTime(DateTime t) {
+  final h = t.hour == 0 ? 12 : (t.hour > 12 ? t.hour - 12 : t.hour);
+  final m = t.minute.toString().padLeft(2, '0');
+  final suffix = t.hour >= 12 ? 'PM' : 'AM';
+  return '$h:$m $suffix';
 }
 
 class _TimerBadge extends StatelessWidget {
