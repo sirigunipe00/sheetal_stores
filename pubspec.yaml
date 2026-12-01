@@ -1,0 +1,51 @@
+name: sheetal_stores
+description: "Sheetal Ice Cream store app for accepting incoming orders."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  supabase_flutter: ^2.9.0
+  audioplayers: ^6.5.0
+  wakelock_plus: ^1.3.2
+  url_launcher: ^6.3.1
+  pdf: ^3.11.3
+  printing: ^5.14.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  flutter_launcher_icons: ^0.14.4
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/sounds/store_buzzer.wav
+    - assets/sheetal_store.png
+    - assets/sheetal_mart_logo.jpg
+  fonts:
+    - family: DM Sans
+      fonts:
+        - asset: assets/fonts/DMSans.ttf
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/sheetal_store.png
+  adaptive_icon_background: "#FFFFFF"
+  adaptive_icon_foreground: assets/sheetal_store.png
+  remove_alpha_ios: true
+  web:
+    generate: true
+    image_path: assets/sheetal_store.png
+    background_color: "#FFFFFF"
+    theme_color: "#DA3A7B"
+  macos:
+    generate: true
+    image_path: assets/sheetal_store.png
