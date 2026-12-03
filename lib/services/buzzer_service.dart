@@ -38,21 +38,26 @@ class BuzzerService {
   }
 
   Future<void> start() async {
-    if (_playing) return;
+    if (_playing) {
+      // Already looping the store floor alert.
+      return;
+    }
     _playing = true;
     try {
       await _prepare();
       await _player.stop();
+      await _player.setReleaseMode(ReleaseMode.loop);
+      await _player.setVolume(1);
       await _player.play(AssetSource('sounds/store_buzzer.wav'));
     } catch (error) {
       debugPrint('[Buzzer] play failed: $error');
+      _playing = false;
       SystemSound.play(SystemSoundType.alert);
     }
     await HapticFeedback.heavyImpact();
   }
 
   Future<void> stop() async {
-    if (!_playing) return;
     _playing = false;
     try {
       await _player.stop();

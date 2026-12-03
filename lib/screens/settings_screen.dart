@@ -172,7 +172,7 @@ class SettingsScreen extends StatelessWidget {
               style: TextStyle(fontWeight: FontWeight.w800),
             ),
             subtitle: const Text(
-              'Auto-accept after 60s if no staff taps Accept',
+              'ON: accept after 60s · OFF: cancel after 60s if nobody accepts',
               style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
             ),
             onChanged: (value) async {

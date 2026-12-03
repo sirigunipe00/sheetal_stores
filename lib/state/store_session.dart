@@ -7,7 +7,9 @@ import 'package:sheetal_stores/models/store_account.dart';
 import 'package:sheetal_stores/models/store_history.dart';
 import 'package:sheetal_stores/models/store_order.dart';
 import 'package:sheetal_stores/models/store_suite_models.dart';
+import 'package:sheetal_stores/data/admin/admin_repository.dart';
 import 'package:sheetal_stores/services/buzzer_service.dart';
+import 'package:sheetal_stores/services/push_service.dart';
 import 'package:sheetal_stores/services/store_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
@@ -23,6 +25,7 @@ class StoreSession extends ChangeNotifier {
   bool booting = true;
   bool busy = false;
   bool acting = false;
+  bool isAdmin = false;
   String? error;
   String? userId;
   StoreAccount? account;
@@ -403,8 +406,11 @@ class StoreSession extends ChangeNotifier {
       final user = _db.auth.currentUser;
       userId = user?.id;
       if (userId != null) {
+        isAdmin = await AdminRepository().amIAdmin();
         account = await _repo.fetchAccount(userId!);
-        if (account != null) {
+        if (isAdmin) {
+          // Admin panel — no store_accounts row required.
+        } else if (account != null) {
           await _enterStore();
         } else {
           await _db.auth.signOut();
@@ -430,13 +436,18 @@ class StoreSession extends ChangeNotifier {
       );
       userId = response.user?.id;
       if (userId == null) throw Exception('Could not sign in.');
+      isAdmin = await AdminRepository().amIAdmin();
       account = await _repo.fetchAccount(userId!);
-      if (account == null) {
+      if (isAdmin) {
+        // Admin can sign in without a store assignment.
+      } else if (account == null) {
         await _db.auth.signOut();
         userId = null;
+        isAdmin = false;
         throw Exception('This login is not assigned to a store. Contact Sheetal Admin.');
+      } else {
+        await _enterStore();
       }
-      await _enterStore();
     } catch (failure) {
       error = explainError(failure);
       rethrow;
@@ -451,6 +462,7 @@ class StoreSession extends ChangeNotifier {
     await _db.auth.signOut();
     userId = null;
     account = null;
+    isAdmin = false;
     orders = const [];
     deliveredToday = const [];
     _historyToken++;
@@ -633,6 +645,10 @@ class StoreSession extends ChangeNotifier {
     await refresh();
     unawaited(reloadHistory());
     unawaited(reloadInventory());
+    final accountId = account?.id ?? userId;
+    if (accountId != null && accountId.isNotEmpty) {
+      unawaited(PushService.instance.syncToken(accountId));
+    }
     _listen();
     _ticker ??= Timer.periodic(const Duration(seconds: 1), (_) {
       unawaited(_tick());
@@ -646,8 +662,24 @@ class StoreSession extends ChangeNotifier {
     await _buzzer.stop();
     _knownPending.clear();
     try {
+      await PushService.instance.clearToken();
+    } catch (_) {}
+    try {
       await WakelockPlus.disable();
     } catch (_) {}
+  }
+
+  /// Opens Preparing after a push / notification tap for a new store order.
+  Future<void> handlePushOrder(
+    String orderId, {
+    bool forceIncoming = false,
+  }) async {
+    if (orderId.trim().isEmpty) return;
+    if (forceIncoming) {
+      focusIncoming++;
+      notifyListeners();
+    }
+    await refresh();
   }
 
   void _listen() {
@@ -768,6 +800,7 @@ class StoreSession extends ChangeNotifier {
   Future<void> _syncBuzzer() async {
     if (pending.isEmpty) {
       await _buzzer.stop();
+      unawaited(StoreOrderAlertService.instance.cancelAllOrderAlerts());
     } else {
       await _buzzer.start();
     }
@@ -781,6 +814,9 @@ class StoreSession extends ChangeNotifier {
     acting = true;
     error = null;
     notifyListeners();
+    // Stop floor buzzer + system alert immediately (don't wait for refresh).
+    await _buzzer.stop();
+    await StoreOrderAlertService.instance.cancelOrderAlert(order.id);
     try {
       final result = await _repo.respond(
         orderId: order.id,
@@ -788,6 +824,8 @@ class StoreSession extends ChangeNotifier {
         reason: reason,
       );
       await refresh();
+      // Refresh may leave other pending orders; sync only after that.
+      await _syncBuzzer();
       if (result.reassigned) {
         final name = result.newWarehouseName;
         return name == null || name.isEmpty

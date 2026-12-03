@@ -86,7 +86,7 @@ class _IncomingScreenState extends State<IncomingScreen> {
                   else
                     const _Note(
                       icon: Icons.campaign_outlined,
-                      text: 'Accept or reject new orders within 60 seconds. Once accepted, pack and mark ready right here.',
+                      text: 'Accept within 60 seconds. If Auto-accept is off and nobody accepts, the order is cancelled for the customer.',
                     ),
                   const SizedBox(height: 12),
                 ],

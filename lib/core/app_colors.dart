@@ -18,6 +18,18 @@ class AppColors {
   static const danger = Color(0xFFDC2626);
   static const warning = Color(0xFFB45309);
 
+  static const softMuted = muted;
+  static const deepInk = plum;
+  static const royalPurple = purple;
+  static const linePink = line;
+  static const accent = Color(0xFF7FB942);
+
+  static const brandGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFD43375), Color(0xFFE0508A)],
+  );
+
   static const headerGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,

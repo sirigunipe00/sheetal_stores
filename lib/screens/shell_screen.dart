@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sheetal_stores/core/app_colors.dart';
+import 'package:sheetal_stores/core/app_responsive.dart';
 import 'package:sheetal_stores/core/format.dart';
 import 'package:sheetal_stores/screens/incoming_screen.dart';
 import 'package:sheetal_stores/screens/inventory_screen.dart';
@@ -38,6 +39,10 @@ class _ShellScreenState extends State<ShellScreen> {
     final waiting = session.pending.length;
     final toPack = session.toPackCount;
     final pendingRiders = session.pendingRiders.length;
+    final rp = AppResponsive.of(context);
+    final headerPad = rp.isShort ? 10.0 : 16.0;
+    final titleSize = rp.font(rp.isShort ? 22 : 26, min: 20, max: 28);
+    final logoSize = rp.isCompact || rp.isShort ? 44.0 : 52.0;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
@@ -48,10 +53,10 @@ class _ShellScreenState extends State<ShellScreen> {
             Container(
               width: double.infinity,
               padding: EdgeInsets.fromLTRB(
-                20,
-                MediaQuery.paddingOf(context).top + 16,
-                20,
-                18,
+                rp.pageGutter + 4,
+                MediaQuery.paddingOf(context).top + headerPad,
+                rp.pageGutter + 4,
+                rp.isShort ? 12 : 18,
               ),
               decoration: const BoxDecoration(
                 gradient: AppColors.headerGradient,
@@ -65,18 +70,19 @@ class _ShellScreenState extends State<ShellScreen> {
                       children: [
                         Text(
                           greetingForNow(),
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: Colors.white70,
                             fontWeight: FontWeight.w600,
+                            fontSize: rp.font(13, min: 12, max: 14),
                           ),
                         ),
                         Text(
                           account?.warehouseName ?? 'Store',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             color: Colors.white,
-                            fontSize: 26,
+                            fontSize: titleSize,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -87,16 +93,19 @@ class _ShellScreenState extends State<ShellScreen> {
                               : toPack > 0
                                   ? '$toPack order${toPack == 1 ? '' : 's'} to prepare'
                                   : 'Listening for new orders',
-                          style: const TextStyle(
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w700,
+                            fontSize: rp.font(13.5, min: 12, max: 15),
                           ),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const SheetalMartLogo(size: 52),
+                  SheetalMartLogo(size: logoSize),
                 ],
               ),
             ),
@@ -200,6 +209,7 @@ class _ShellScreenState extends State<ShellScreen> {
           ],
         ),
         bottomNavigationBar: NavigationBar(
+          height: rp.isShort ? 64 : 72,
           selectedIndex: _index,
           onDestinationSelected: (value) => setState(() => _index = value),
           destinations: [

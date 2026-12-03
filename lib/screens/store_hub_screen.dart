@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sheetal_stores/core/app_colors.dart';
+import 'package:sheetal_stores/core/app_responsive.dart';
 import 'package:sheetal_stores/screens/analytics_screen.dart';
 import 'package:sheetal_stores/screens/in_store_data_screen.dart';
 import 'package:sheetal_stores/screens/inventory_screen.dart';
@@ -112,21 +113,26 @@ class StoreHubScreen extends StatelessWidget {
       ),
     ];
 
+    final rp = AppResponsive.of(context);
     const crossAxisCount = 3;
     const rowCount = 4; // 10 tiles -> 4 rows of 3
-    const crossSpacing = 4.0;
-    const mainSpacing = 2.0;
+    final crossSpacing = rp.isCompact ? 2.0 : 4.0;
+    final mainSpacing = rp.isShort ? 1.0 : 2.0;
+    final outerPad = rp.isCompact ? 8.0 : 12.0;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+      padding: EdgeInsets.fromLTRB(outerPad, rp.isShort ? 4 : 8, outerPad, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              const Text(
+              Text(
                 'Store',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+                style: TextStyle(
+                  fontSize: rp.font(20, min: 17, max: 22),
+                  fontWeight: FontWeight.w900,
+                ),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -139,16 +145,16 @@ class StoreHubScreen extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textAlign: TextAlign.right,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: AppColors.muted,
                     fontWeight: FontWeight.w600,
-                    fontSize: 12.5,
+                    fontSize: rp.font(12.5, min: 11, max: 13),
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: rp.isShort ? 4 : 6),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
@@ -159,9 +165,9 @@ class StoreHubScreen extends StatelessWidget {
                     (constraints.maxHeight - mainSpacing * (rowCount - 1)) /
                         rowCount;
                 final aspectRatio =
-                    (tileWidth / tileHeight.clamp(68.0, 140.0)).clamp(0.8, 1.5);
-                final iconBox = (tileHeight * 0.62).clamp(48.0, 68.0);
-                final iconSize = (iconBox * 0.45).clamp(24.0, 30.0);
+                    (tileWidth / tileHeight.clamp(60.0, 140.0)).clamp(0.72, 1.55);
+                final iconBox = (tileHeight * 0.58).clamp(40.0, 68.0);
+                final iconSize = (iconBox * 0.45).clamp(20.0, 30.0);
 
                 return GridView.builder(
                   physics: const NeverScrollableScrollPhysics(),

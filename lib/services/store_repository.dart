@@ -192,7 +192,7 @@ class StoreRepository {
     await _db.rpc('store_mark_packed', params: {'p_order_id': orderId});
   }
 
-  /// Orders past 60 seconds: auto-accepted (if enabled) or moved to the next store.
+  /// Orders past 60 seconds: auto-accepted (if enabled) or cancelled for the customer.
   Future<void> processDue() async {
     await _db.rpc('store_process_due');
   }
@@ -206,6 +206,11 @@ class StoreRepository {
       throw Exception(raw['error']?.toString() ?? 'Could not update auto-accept.');
     }
     return enabled;
+  }
+
+  /// Persist / clear the device FCM token used for killed-app order pushes.
+  Future<void> saveFcmToken(String? token) async {
+    await _db.rpc('store_save_fcm_token', params: {'p_token': token});
   }
 
   Future<InventoryPage> fetchInventoryPage({

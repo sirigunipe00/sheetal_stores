@@ -46,9 +46,9 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     final session = StoreScope.of(context);
     return StoreAuthScaffold(
-      badge: 'STORE ORDER DESK',
+      badge: 'STORE & ADMIN',
       title: 'Sheetal Store',
-      subtitle: 'Sign in with the store credentials provided by admin.',
+      subtitle: 'Store staff and admin use this app. Customers use Sheetal Ice Cream.',
       footer: const Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -68,7 +68,7 @@ class _AuthScreenState extends State<AuthScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            'Store sign in',
+            'Sign in',
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
@@ -77,7 +77,7 @@ class _AuthScreenState extends State<AuthScreen> {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Use the email and password issued for your store.',
+            'Use your store or admin email and password.',
             style: TextStyle(
               color: AppColors.muted,
               fontSize: 13,

@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:sheetal_stores/core/app_colors.dart';
+import 'package:sheetal_stores/core/app_responsive.dart';
 import 'package:sheetal_stores/core/app_theme.dart';
+import 'package:sheetal_stores/features/admin/presentation/admin_shell.dart';
 import 'package:sheetal_stores/screens/auth_screen.dart';
 import 'package:sheetal_stores/screens/shell_screen.dart';
 import 'package:sheetal_stores/screens/splash_screen.dart';
@@ -24,7 +26,7 @@ class SheetalStoresApp extends StatelessWidget {
         theme: AppTheme.light(),
         builder: (context, child) => DecoratedBox(
           decoration: const BoxDecoration(gradient: AppColors.pageGradient),
-          child: child ?? const SizedBox.shrink(),
+          child: AppResponsive.wrapApp(context, child),
         ),
         home: const RootScreen(),
       ),
@@ -64,10 +66,14 @@ class _RootScreenState extends State<RootScreen> {
     final Widget screen;
     if (session.booting || !_splashDone) {
       screen = const SplashScreen(key: ValueKey('splash'));
-    } else if (session.userId == null || session.account == null) {
+    } else if (session.userId == null) {
       screen = const AuthScreen(key: ValueKey('auth'));
-    } else {
+    } else if (session.isAdmin) {
+      screen = const AdminShell(key: ValueKey('admin'));
+    } else if (session.account != null) {
       screen = const ShellScreen(key: ValueKey('shell'));
+    } else {
+      screen = const AuthScreen(key: ValueKey('auth'));
     }
     return AnimatedSwitcher(
       duration: const Duration(milliseconds: 280),

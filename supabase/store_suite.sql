@@ -451,6 +451,8 @@ revoke all on function public.store_review_rider(uuid, text, text) from public;
 grant execute on function public.store_review_rider(uuid, text, text) to authenticated;
 
 -- Assign an approved store rider to an order from the Orders screen dropdown
+-- Prefer running supabase/store_assign_driver_push.sql for the full version
+-- (online-only assign + FCM to the assigned rider). Kept here in sync.
 create or replace function public.store_assign_order_driver(
   p_order_id uuid,
   p_driver_id uuid
@@ -486,9 +488,17 @@ begin
     raise exception 'Cannot change rider once order is %.', v_order.status using errcode = 'P0001';
   end if;
 
+  if v_order.driver_id is not null and v_order.driver_id is distinct from p_driver_id then
+    raise exception 'A rider is already assigned to this order.' using errcode = 'P0001';
+  end if;
+
   select * into v_driver from public.drivers where id = p_driver_id;
   if not found or lower(coalesce(v_driver.verification_status, '')) <> 'approved' then
     raise exception 'Selected rider is not approved.' using errcode = 'P0001';
+  end if;
+
+  if coalesce(v_driver.is_online, false) is not true then
+    raise exception 'Selected rider is offline. Assign an online partner.' using errcode = 'P0001';
   end if;
 
   update public.orders
@@ -499,10 +509,25 @@ begin
   returning * into v_order;
 
   update public.driver_order_alerts
-  set status = case when driver_id = p_driver_id then 'accepted' else 'expired' end,
+  set status = 'expired',
       responded_at = coalesce(responded_at, now())
   where order_id = p_order_id
-    and status = 'pending';
+    and status = 'pending'
+    and driver_id is distinct from p_driver_id;
+
+  insert into public.driver_order_alerts (driver_id, order_id, status, responded_at)
+  values (p_driver_id, p_order_id, 'accepted', now())
+  on conflict (driver_id, order_id) do update
+    set status = 'accepted',
+        responded_at = coalesce(public.driver_order_alerts.responded_at, now());
+
+  -- FCM to assigned rider (no-op if request_assigned_driver_push is not deployed yet).
+  begin
+    perform public.request_assigned_driver_push(p_order_id, p_driver_id);
+  exception
+    when undefined_function then
+      raise notice 'request_assigned_driver_push missing — run store_assign_driver_push.sql';
+  end;
 
   return jsonb_build_object('ok', true, 'order_id', v_order.id, 'driver_id', v_order.driver_id);
 end;

@@ -78,8 +78,8 @@ class OrderCard extends StatelessWidget {
                             ),
                             if (showTimer)
                               _TimerBadge(
-                                label: overdue
-                                    ? (autoAccept ? 'Auto-accepting…' : 'Moving to next store…')
+                                    label: overdue
+                                    ? (autoAccept ? 'Auto-accepting…' : 'Auto-cancelling…')
                                     : clock(left),
                                 color: timerColor,
                               ),
@@ -259,10 +259,61 @@ class _RiderDropdown extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasSelectedInList =
-        selectedRiderId != null && approvedRiders.any((r) => r.id == selectedRiderId);
+    final assigned = assignedRider != null ||
+        (selectedRiderId != null && selectedRiderId!.isNotEmpty);
 
-    if (approvedRiders.isEmpty && assignedRider == null) {
+    // Once a rider is assigned, freeze the control (read-only).
+    if (assigned) {
+      String label = 'Assigned';
+      if (assignedRider != null) {
+        label = assignedRider!.dropdownLabel;
+      } else if (selectedRiderId != null) {
+        for (final r in approvedRiders) {
+          if (r.id == selectedRiderId) {
+            label = r.dropdownLabel;
+            break;
+          }
+        }
+      }
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFFEEF2FF),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFF2563EB), width: 1.4),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.lock_outline_rounded, size: 17, color: Color(0xFF2563EB)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Rider: $label',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13.5,
+                  color: AppColors.ink,
+                ),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const Text(
+              'Assigned',
+              style: TextStyle(
+                color: Color(0xFF2563EB),
+                fontWeight: FontWeight.w800,
+                fontSize: 11.5,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Only online partners can be assigned by the store.
+    final onlineRiders = approvedRiders.where((r) => r.isOnline).toList();
+
+    if (onlineRiders.isEmpty) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
@@ -276,8 +327,12 @@ class _RiderDropdown extends StatelessWidget {
             SizedBox(width: 8),
             Expanded(
               child: Text(
-                'No approved riders for this store yet. Approve riders in Store → Riders Data.',
-                style: TextStyle(color: AppColors.muted, fontWeight: FontWeight.w600, fontSize: 12.5),
+                'No online riders right now. Ask a partner to go online, then assign.',
+                style: TextStyle(
+                  color: AppColors.muted,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12.5,
+                ),
               ),
             ),
           ],
@@ -296,30 +351,29 @@ class _RiderDropdown extends StatelessWidget {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(
-            color: selectedRiderId != null ? const Color(0xFF2563EB) : AppColors.line,
-            width: selectedRiderId != null ? 1.4 : 1,
-          ),
+          borderSide: const BorderSide(color: AppColors.line),
         ),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
-          value: hasSelectedInList ? selectedRiderId : null,
+          value: null,
           isExpanded: true,
           isDense: true,
-          hint: Text(
-            assignedRider != null
-                ? 'Rider: ${assignedRider!.dropdownLabel}'
-                : 'Assign store rider...',
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5, color: AppColors.ink),
+          hint: const Text(
+            'Assign online rider...',
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13.5,
+              color: AppColors.ink,
+            ),
             overflow: TextOverflow.ellipsis,
           ),
           items: [
-            for (final rider in approvedRiders)
+            for (final rider in onlineRiders)
               DropdownMenuItem<String>(
                 value: rider.id,
                 child: Text(
-                  'Rider: ${rider.dropdownLabel}${rider.isOnline ? ' • Online' : ''}',
+                  'Rider: ${rider.dropdownLabel} • Online',
                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -328,7 +382,7 @@ class _RiderDropdown extends StatelessWidget {
           onChanged: acting
               ? null
               : (id) {
-                  if (id != null && id != selectedRiderId) onChanged(id);
+                  if (id != null) onChanged(id);
                 },
         ),
       ),
