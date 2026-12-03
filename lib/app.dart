@@ -4,22 +4,66 @@ import 'package:flutter/material.dart';
 import 'package:sheetal_stores/core/app_colors.dart';
 import 'package:sheetal_stores/core/app_responsive.dart';
 import 'package:sheetal_stores/core/app_theme.dart';
+import 'package:sheetal_stores/core/auth_redirect.dart';
 import 'package:sheetal_stores/features/admin/presentation/admin_shell.dart';
 import 'package:sheetal_stores/screens/auth_screen.dart';
 import 'package:sheetal_stores/screens/shell_screen.dart';
 import 'package:sheetal_stores/screens/splash_screen.dart';
 import 'package:sheetal_stores/state/store_scope.dart';
 import 'package:sheetal_stores/state/store_session.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-class SheetalStoresApp extends StatelessWidget {
+class SheetalStoresApp extends StatefulWidget {
   const SheetalStoresApp({super.key, required this.session});
 
   final StoreSession session;
 
   @override
+  State<SheetalStoresApp> createState() => _SheetalStoresAppState();
+}
+
+class _SheetalStoresAppState extends State<SheetalStoresApp> {
+  StreamSubscription<AuthState>? _authSub;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.session.addListener(_onSessionChanged);
+    _attachAuthListener();
+  }
+
+  void _onSessionChanged() {
+    if (_authSub == null) {
+      _attachAuthListener();
+    }
+  }
+
+  void _attachAuthListener() {
+    if (_authSub != null) return;
+    try {
+      _authSub = Supabase.instance.client.auth.onAuthStateChange.listen((data) {
+        if (data.event == AuthChangeEvent.passwordRecovery &&
+            PasswordRecoveryGate.shouldOpenReset) {
+          PasswordRecoveryGate.activate();
+          widget.session.refreshUi();
+        }
+      });
+    } catch (_) {
+      // Supabase not ready yet; retry when session notifies after boot.
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.session.removeListener(_onSessionChanged);
+    _authSub?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return StoreScope(
-      session: session,
+      session: widget.session,
       child: MaterialApp(
         title: 'Sheetal Store',
         debugShowCheckedModeBanner: false,
@@ -66,6 +110,11 @@ class _RootScreenState extends State<RootScreen> {
     final Widget screen;
     if (session.booting || !_splashDone) {
       screen = const SplashScreen(key: ValueKey('splash'));
+    } else if (PasswordRecoveryGate.isActive) {
+      screen = const AuthScreen(
+        key: ValueKey('auth-reset'),
+        initialMode: AuthMode.resetPassword,
+      );
     } else if (session.userId == null) {
       screen = const AuthScreen(key: ValueKey('auth'));
     } else if (session.isAdmin) {

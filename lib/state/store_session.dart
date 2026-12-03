@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:sheetal_stores/core/auth_redirect.dart';
 import 'package:sheetal_stores/core/format.dart';
 import 'package:sheetal_stores/models/inventory_item.dart';
 import 'package:sheetal_stores/models/store_account.dart';
@@ -401,11 +402,19 @@ class StoreSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Rebuild listeners without changing session data (e.g. password recovery UI).
+  void refreshUi() => notifyListeners();
+
   Future<void> restore() async {
     try {
       final user = _db.auth.currentUser;
       userId = user?.id;
       if (userId != null) {
+        // Password-recovery deep link creates a temporary session — do not
+        // enter the store shell until a new password is saved.
+        if (PasswordRecoveryGate.isActive) {
+          return;
+        }
         isAdmin = await AdminRepository().amIAdmin();
         account = await _repo.fetchAccount(userId!);
         if (isAdmin) {
@@ -425,6 +434,19 @@ class StoreSession extends ChangeNotifier {
     }
   }
 
+  /// Clears the temporary recovery session and returns the app to Sign In.
+  Future<void> endPasswordRecovery() async {
+    PasswordRecoveryGate.markHandled();
+    try {
+      await _db.auth.signOut();
+    } catch (_) {}
+    userId = null;
+    account = null;
+    isAdmin = false;
+    error = null;
+    notifyListeners();
+  }
+
   Future<void> login({required String email, required String password}) async {
     busy = true;
     error = null;
@@ -436,6 +458,7 @@ class StoreSession extends ChangeNotifier {
       );
       userId = response.user?.id;
       if (userId == null) throw Exception('Could not sign in.');
+      PasswordRecoveryGate.markHandled();
       isAdmin = await AdminRepository().amIAdmin();
       account = await _repo.fetchAccount(userId!);
       if (isAdmin) {

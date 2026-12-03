@@ -435,6 +435,44 @@ class AuthErrorBanner extends StatelessWidget {
   }
 }
 
+/// Success / info banner for forgot-password and reset flows.
+class AuthInfoBanner extends StatelessWidget {
+  const AuthInfoBanner({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFECFDF5),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF86EFAC)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.mark_email_read_outlined,
+              color: Color(0xFF059669), size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                color: Color(0xFF065F46),
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Primary gradient CTA button for Auth & Register forms.
 class AuthPrimaryButton extends StatelessWidget {
   const AuthPrimaryButton({
