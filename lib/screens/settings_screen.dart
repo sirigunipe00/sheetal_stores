@@ -89,16 +89,26 @@ class SettingsScreen extends StatelessWidget {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: AppColors.online.withValues(alpha: 0.1),
+                              color: (account.warehouseAvailable
+                                      ? AppColors.online
+                                      : AppColors.muted)
+                                  .withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(999),
                               border: Border.all(
-                                color: AppColors.online.withValues(alpha: 0.4),
+                                color: (account.warehouseAvailable
+                                        ? AppColors.online
+                                        : AppColors.muted)
+                                    .withValues(alpha: 0.4),
                               ),
                             ),
-                            child: const Text(
-                              '• Active',
+                            child: Text(
+                              account.warehouseAvailable
+                                  ? '• Available'
+                                  : '• Unavailable',
                               style: TextStyle(
-                                color: AppColors.online,
+                                color: account.warehouseAvailable
+                                    ? AppColors.online
+                                    : AppColors.muted,
                                 fontWeight: FontWeight.w800,
                                 fontSize: 11.5,
                               ),
@@ -157,6 +167,42 @@ class SettingsScreen extends StatelessWidget {
           style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w900),
         ),
         const SizedBox(height: 12),
+        Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          child: SwitchListTile(
+            value: account.warehouseAvailable,
+            activeTrackColor: AppColors.primary,
+            secondary: Icon(
+              account.warehouseAvailable
+                  ? Icons.storefront_rounded
+                  : Icons.storefront_outlined,
+              color: AppColors.ink,
+            ),
+            title: const Text(
+              'Store Available',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+            subtitle: Text(
+              account.warehouseAvailable
+                  ? 'ON: customers can place orders at this store'
+                  : 'OFF: store is closed for new orders',
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+            ),
+            onChanged: (value) async {
+              try {
+                await session.setWarehouseAvailable(value);
+              } catch (_) {
+                if (!context.mounted) return;
+                final message =
+                    session.error ?? 'Could not update store availability.';
+                ScaffoldMessenger.of(context)
+                    .showSnackBar(SnackBar(content: Text(message)));
+              }
+            },
+          ),
+        ),
+        const SizedBox(height: 10),
         Material(
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sheetal_stores/core/app_colors.dart';
 import 'package:sheetal_stores/core/app_responsive.dart';
 import 'package:sheetal_stores/core/app_theme.dart';
@@ -68,9 +69,18 @@ class _SheetalStoresAppState extends State<SheetalStoresApp> {
         title: 'Sheetal Store',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.light(),
-        builder: (context, child) => DecoratedBox(
-          decoration: const BoxDecoration(gradient: AppColors.pageGradient),
-          child: AppResponsive.wrapApp(context, child),
+        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: const SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: Brightness.dark,
+            statusBarBrightness: Brightness.light,
+            systemNavigationBarColor: Colors.white,
+            systemNavigationBarIconBrightness: Brightness.dark,
+          ),
+          child: DecoratedBox(
+            decoration: const BoxDecoration(gradient: AppColors.pageGradient),
+            child: AppResponsive.wrapApp(context, child),
+          ),
         ),
         home: const RootScreen(),
       ),

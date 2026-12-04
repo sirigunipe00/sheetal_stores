@@ -68,7 +68,11 @@ class _StoreAuthScaffoldState extends State<StoreAuthScaffold>
     final bottomPad = MediaQuery.paddingOf(context).bottom;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+      ),
       child: Scaffold(
         backgroundColor: const Color(0xFFFFF4FA),
         body: Stack(

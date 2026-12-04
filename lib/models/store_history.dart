@@ -1,8 +1,20 @@
 import 'package:sheetal_stores/models/store_order.dart';
 
-enum HistoryRange { today, yesterday, all }
+enum HistoryRange { all, today, yesterday, last7Days, thisMonth }
 
-enum OrderStatusFilter { all, pending, preparing, ready, outForDelivery, delivered }
+enum OrderStatusFilter {
+  all,
+  pending,
+  preparing,
+  ready,
+  outForDelivery,
+  delivered,
+  cancelled,
+  rejected,
+}
+
+/// Finished-order filters used on store Orders History.
+enum HistoryStatusFilter { all, delivered, cancelled, rejected }
 
 extension OrderStatusFilterX on OrderStatusFilter {
   String get label => switch (this) {
@@ -12,14 +24,27 @@ extension OrderStatusFilterX on OrderStatusFilter {
         OrderStatusFilter.ready => 'Ready',
         OrderStatusFilter.outForDelivery => 'Out for delivery',
         OrderStatusFilter.delivered => 'Delivered',
+        OrderStatusFilter.cancelled => 'Cancelled',
+        OrderStatusFilter.rejected => 'Rejected',
+      };
+}
+
+extension HistoryStatusFilterX on HistoryStatusFilter {
+  String get label => switch (this) {
+        HistoryStatusFilter.all => 'All',
+        HistoryStatusFilter.delivered => 'Delivered',
+        HistoryStatusFilter.cancelled => 'Cancelled',
+        HistoryStatusFilter.rejected => 'Rejected',
       };
 }
 
 extension HistoryRangeX on HistoryRange {
   String get label => switch (this) {
+        HistoryRange.all => 'All',
         HistoryRange.today => 'Today',
         HistoryRange.yesterday => 'Yesterday',
-        HistoryRange.all => 'All',
+        HistoryRange.last7Days => 'Last 7 Days',
+        HistoryRange.thisMonth => 'This Month',
       };
 
   /// Local-day bounds `[from, to)`; null means unbounded.
@@ -27,9 +52,20 @@ extension HistoryRangeX on HistoryRange {
     final clock = now ?? DateTime.now();
     final today = DateTime(clock.year, clock.month, clock.day);
     return switch (this) {
-      HistoryRange.today => (from: today, to: today.add(const Duration(days: 1))),
-      HistoryRange.yesterday => (from: today.subtract(const Duration(days: 1)), to: today),
       HistoryRange.all => (from: null, to: null),
+      HistoryRange.today => (from: today, to: today.add(const Duration(days: 1))),
+      HistoryRange.yesterday => (
+          from: today.subtract(const Duration(days: 1)),
+          to: today,
+        ),
+      HistoryRange.last7Days => (
+          from: today.subtract(const Duration(days: 6)),
+          to: today.add(const Duration(days: 1)),
+        ),
+      HistoryRange.thisMonth => (
+          from: DateTime(today.year, today.month, 1),
+          to: today.add(const Duration(days: 1)),
+        ),
     };
   }
 }

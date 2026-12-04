@@ -13,6 +13,7 @@ class StoreAccount {
     this.phone,
     this.email,
     this.isActive = true,
+    this.warehouseAvailable = true,
   });
 
   final String id;
@@ -29,12 +30,18 @@ class StoreAccount {
   final String? gstin;
   final bool autoAccept;
 
+  /// Same as admin Active/Inactive — `warehouses.is_active`.
+  final bool warehouseAvailable;
+
   String get firstName {
     final parts = fullName.trim().split(RegExp(r'\s+'));
     return parts.isEmpty || parts.first.isEmpty ? 'Store' : parts.first;
   }
 
-  StoreAccount copyWith({bool? autoAccept}) {
+  StoreAccount copyWith({
+    bool? autoAccept,
+    bool? warehouseAvailable,
+  }) {
     return StoreAccount(
       id: id,
       fullName: fullName,
@@ -49,6 +56,7 @@ class StoreAccount {
       warehousePhone: warehousePhone,
       gstin: gstin,
       autoAccept: autoAccept ?? this.autoAccept,
+      warehouseAvailable: warehouseAvailable ?? this.warehouseAvailable,
     );
   }
 
@@ -76,6 +84,7 @@ class StoreAccount {
       warehousePhone: wh['phone']?.toString() ?? '',
       gstin: wh['gstin']?.toString(),
       autoAccept: wh['auto_accept'] == true,
+      warehouseAvailable: wh['is_active'] != false,
     );
   }
 }

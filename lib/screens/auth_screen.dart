@@ -265,17 +265,17 @@ class _AuthScreenState extends State<AuthScreen> {
       footer: const Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.admin_panel_settings_outlined,
-              size: 16, color: AppColors.muted),
-          SizedBox(width: 6),
-          Text(
-            'Need access? Contact Sheetal Admin.',
-            style: TextStyle(
-              color: AppColors.muted,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          // Icon(Icons.admin_panel_settings_outlined,
+          //     size: 16, color: AppColors.muted),
+          // SizedBox(width: 6),
+          // Text(
+          //   'Need access? Contact Sheetal Admin.',
+          //   style: TextStyle(
+          //     color: AppColors.muted,
+          //     fontSize: 13,
+          //     fontWeight: FontWeight.w600,
+          //   ),
+          // ),
         ],
       ),
       child: Column(

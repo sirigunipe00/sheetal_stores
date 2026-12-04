@@ -139,9 +139,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   String _emptyText(HistoryRange range) => switch (range) {
+        HistoryRange.all =>
+          'Orders this store accepted or rejected show up here.',
         HistoryRange.today => 'No completed orders for this store today.',
-        HistoryRange.yesterday => 'No completed orders for this store yesterday.',
-        HistoryRange.all => 'Orders this store accepted or rejected show up here.',
+        HistoryRange.yesterday =>
+          'No completed orders for this store yesterday.',
+        HistoryRange.last7Days =>
+          'No completed orders for this store in the last 7 days.',
+        HistoryRange.thisMonth =>
+          'No completed orders for this store this month.',
       };
 }
 

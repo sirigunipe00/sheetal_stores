@@ -107,7 +107,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final summary = _report?.summary;
-    final activeStores = _warehouses.where((w) => w.isActive).length;
 
     // Sort stores by revenue desc, then active, then central, then name
     final sortedStores = List<Warehouse>.from(_warehouses)
@@ -255,92 +254,57 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 ),
               )
             else ...[
-              // 1. Overall Revenue & Stores Hero Card
-              Container(
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  gradient: AppColors.brandGradient,
-                  borderRadius: BorderRadius.circular(22),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primary.withValues(alpha: 0.25),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
+              // Pending / Completed / Cancelled / Total
+              Row(
+                children: [
+                  Expanded(
+                    child: _StatusStatCard(
+                      label: 'Pending / Active',
+                      value: '${summary?.activeOrders ?? 0}',
+                      hint: 'In progress across all stores',
+                      color: const Color(0xFFD97706),
+                      icon: Icons.timelapse_rounded,
                     ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'TOTAL STORE SALES',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.8,
-                            color: Colors.white70,
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.22),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            '$activeStores / ${_warehouses.length} Stores Active',
-                            style: const TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _StatusStatCard(
+                      label: 'Completed',
+                      value: '${summary?.deliveredOrders ?? 0}',
+                      hint: 'Delivered in selected range',
+                      color: const Color(0xFF059669),
+                      icon: Icons.check_circle_outline_rounded,
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      _inr(summary?.grossRevenue ?? 0),
-                      style: const TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w900,
-                        color: Colors.white,
-                        letterSpacing: -0.5,
-                      ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: _StatusStatCard(
+                      label: 'Cancelled',
+                      value: '${summary?.cancelledOrders ?? 0}',
+                      hint: 'Cancelled / timed out',
+                      color: const Color(0xFFDC2626),
+                      icon: Icons.cancel_outlined,
                     ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        _HeroMetric(
-                          label: 'Orders',
-                          value: '${summary?.totalOrders ?? 0}',
-                        ),
-                        _HeroMetric(
-                          label: 'Delivered',
-                          value: '${summary?.deliveredOrders ?? 0}',
-                        ),
-                        _HeroMetric(
-                          label: 'Active',
-                          value: '${summary?.activeOrders ?? 0}',
-                        ),
-                        _HeroMetric(
-                          label: 'Avg Order',
-                          value: _inr(summary?.avgOrderValue ?? 0),
-                        ),
-                      ],
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: _StatusStatCard(
+                      label: 'Total Orders',
+                      value: '${summary?.totalOrders ?? 0}',
+                      hint: 'All statuses in range',
+                      color: AppColors.royalPurple,
+                      icon: Icons.receipt_long_rounded,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
               const SizedBox(height: 14),
 
-              // 2. Quick Jump Row
+              // Quick Jump Row
               Row(
                 children: [
                   Expanded(
@@ -355,25 +319,25 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   Expanded(
                     child: _QuickChip(
                       icon: Icons.storefront_rounded,
-                      label: 'Manage Stores',
+                      label: 'Stores',
                       color: const Color(0xFF7C3AED),
-                      onTap: () => widget.onNavigateTab(3),
+                      onTap: () => widget.onNavigateTab(2),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: _QuickChip(
-                      icon: Icons.bar_chart_rounded,
-                      label: 'Full Reports',
+                      icon: Icons.more_horiz_rounded,
+                      label: 'More',
                       color: const Color(0xFF0F766E),
-                      onTap: () => widget.onNavigateTab(4),
+                      onTap: () => widget.onNavigateTab(3),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 20),
 
-              // 3. All Stores & Sales Breakdown
+              // 5. All Stores & Sales Breakdown
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -386,7 +350,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     ),
                   ),
                   TextButton(
-                    onPressed: () => widget.onNavigateTab(3),
+                    onPressed: () => widget.onNavigateTab(2),
                     style: TextButton.styleFrom(
                       foregroundColor: AppColors.primary,
                       padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -439,48 +403,62 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 }
 
-class _HeroMetric extends StatelessWidget {
-  const _HeroMetric({required this.label, required this.value});
+class _StatusStatCard extends StatelessWidget {
+  const _StatusStatCard({
+    required this.label,
+    required this.value,
+    required this.hint,
+    required this.color,
+    required this.icon,
+  });
 
   final String label;
   final String value;
+  final String hint;
+  final Color color;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        margin: const EdgeInsets.only(right: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.16),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              value,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w900,
-                color: Colors.white,
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.borderPink),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 18, color: color),
+              const Spacer(),
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  color: color,
+                ),
               ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: AppColors.deepInk,
             ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 10,
-                fontWeight: FontWeight.w600,
-                color: Colors.white70,
-              ),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            hint,
+            style: const TextStyle(fontSize: 10.5, color: AppColors.softMuted),
+          ),
+        ],
       ),
     );
   }

@@ -103,6 +103,10 @@ class StoreRepository {
         query = query.eq('status', 'out_for_delivery');
       case OrderStatusFilter.delivered:
         query = query.eq('store_status', 'accepted').eq('status', 'delivered');
+      case OrderStatusFilter.cancelled:
+        query = query.eq('status', 'cancelled');
+      case OrderStatusFilter.rejected:
+        query = query.eq('store_status', 'rejected');
     }
 
     if (bounds.from != null) query = query.gte('created_at', _wallTime(bounds.from!));
@@ -122,6 +126,7 @@ class StoreRepository {
   Future<HistoryPage> fetchHistoryPage({
     required String warehouseId,
     required HistoryRange range,
+    HistoryStatusFilter statusFilter = HistoryStatusFilter.all,
     int offset = 0,
     int limit = 20,
   }) async {
@@ -130,10 +135,22 @@ class StoreRepository {
         .from('orders')
         .select()
         .eq('warehouse_id', warehouseId)
-        .or(
+        .neq('status', 'awaiting_payment');
+
+    switch (statusFilter) {
+      case HistoryStatusFilter.all:
+        query = query.or(
           'store_status.eq.rejected,'
           'and(store_status.eq.accepted,status.in.(delivered,cancelled))',
         );
+      case HistoryStatusFilter.delivered:
+        query = query.eq('store_status', 'accepted').eq('status', 'delivered');
+      case HistoryStatusFilter.cancelled:
+        query = query.eq('status', 'cancelled');
+      case HistoryStatusFilter.rejected:
+        query = query.eq('store_status', 'rejected');
+    }
+
     if (bounds.from != null) query = query.gte('created_at', _wallTime(bounds.from!));
     if (bounds.to != null) query = query.lt('created_at', _wallTime(bounds.to!));
     // One extra row tells us whether another page exists.
@@ -204,6 +221,20 @@ class StoreRepository {
     );
     if (raw is Map && raw['ok'] == false) {
       throw Exception(raw['error']?.toString() ?? 'Could not update auto-accept.');
+    }
+    return enabled;
+  }
+
+  /// Store owner toggle — same `warehouses.is_active` as admin Active/Inactive.
+  Future<bool> setWarehouseAvailable(bool enabled) async {
+    final raw = await _db.rpc(
+      'set_store_available',
+      params: {'p_enabled': enabled},
+    );
+    if (raw is Map && raw['ok'] == false) {
+      throw Exception(
+        raw['error']?.toString() ?? 'Could not update store availability.',
+      );
     }
     return enabled;
   }

@@ -45,7 +45,11 @@ class _ShellScreenState extends State<ShellScreen> {
     final logoSize = rp.isCompact || rp.isShort ? 44.0 : 52.0;
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+      ),
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: Column(

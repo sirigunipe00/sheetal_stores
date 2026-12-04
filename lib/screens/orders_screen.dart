@@ -174,9 +174,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   String _emptyText(OrderStatusFilter filter, HistoryRange range) {
     final period = switch (range) {
+      HistoryRange.all => 'yet',
       HistoryRange.today => 'today',
       HistoryRange.yesterday => 'yesterday',
-      HistoryRange.all => 'yet',
+      HistoryRange.last7Days => 'in the last 7 days',
+      HistoryRange.thisMonth => 'this month',
     };
     if (filter == OrderStatusFilter.all) {
       return 'No orders for this store $period.';

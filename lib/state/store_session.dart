@@ -563,14 +563,28 @@ class StoreSession extends ChangeNotifier {
     int offset = 0,
     int limit = 20,
   }) async {
+    return fetchOrdersHistoryPage(
+      range: HistoryRange.all,
+      statusFilter: HistoryStatusFilter.delivered,
+      offset: offset,
+      limit: limit,
+    );
+  }
+
+  Future<HistoryPage> fetchOrdersHistoryPage({
+    required HistoryRange range,
+    required HistoryStatusFilter statusFilter,
+    int offset = 0,
+    int limit = 20,
+  }) async {
     final warehouseId = account?.warehouseId;
     if (warehouseId == null || warehouseId.isEmpty) {
       return const HistoryPage(rows: [], hasMore: false);
     }
-    return _repo.fetchStoreOrdersPage(
+    return _repo.fetchHistoryPage(
       warehouseId: warehouseId,
-      statusFilter: OrderStatusFilter.delivered,
-      range: HistoryRange.all,
+      range: range,
+      statusFilter: statusFilter,
       offset: offset,
       limit: limit,
     );
@@ -661,6 +675,21 @@ class StoreSession extends ChangeNotifier {
     }
   }
 
+  Future<void> setWarehouseAvailable(bool enabled) async {
+    final current = account;
+    if (current == null) return;
+    account = current.copyWith(warehouseAvailable: enabled);
+    notifyListeners();
+    try {
+      await _repo.setWarehouseAvailable(enabled);
+    } catch (failure) {
+      account = current;
+      error = explainError(failure);
+      notifyListeners();
+      rethrow;
+    }
+  }
+
   Future<void> _enterStore() async {
     try {
       await WakelockPlus.enable();
@@ -735,10 +764,18 @@ class StoreSession extends ChangeNotifier {
             value: warehouseId,
           ),
           callback: (payload) {
-            final enabled = payload.newRecord['auto_accept'] == true;
             final current = account;
-            if (current == null || current.autoAccept == enabled) return;
-            account = current.copyWith(autoAccept: enabled);
+            if (current == null) return;
+            final autoAccept = payload.newRecord['auto_accept'] == true;
+            final available = payload.newRecord['is_active'] != false;
+            if (current.autoAccept == autoAccept &&
+                current.warehouseAvailable == available) {
+              return;
+            }
+            account = current.copyWith(
+              autoAccept: autoAccept,
+              warehouseAvailable: available,
+            );
             notifyListeners();
           },
         )

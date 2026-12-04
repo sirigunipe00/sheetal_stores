@@ -6,6 +6,7 @@ import 'package:sheetal_stores/core/app_colors.dart';
 import 'package:sheetal_stores/core/widgets/ice_cream_loader.dart';
 import 'package:sheetal_stores/data/admin/warehouse_reports_repository.dart';
 import 'package:sheetal_stores/data/models/warehouse.dart';
+import 'package:sheetal_stores/features/admin/presentation/admin_store_detail_screen.dart';
 
 class WarehousesScreen extends StatefulWidget {
   const WarehousesScreen({super.key});
@@ -69,10 +70,22 @@ class _WarehousesScreenState extends State<WarehousesScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (_) => _WarehouseEditorSheet(
-        existing: existing,
-        suggestedCode: existing == null ? _nextArlCode() : null,
-      ),
+      builder: (ctx) {
+        final mq = MediaQuery.of(ctx);
+        final inset = mq.viewInsets.bottom;
+        final maxH = mq.size.height * 0.92;
+        return Padding(
+          padding: EdgeInsets.only(bottom: inset),
+          child: SizedBox(
+            width: mq.size.width,
+            height: maxH,
+            child: _WarehouseEditorSheet(
+              existing: existing,
+              suggestedCode: existing == null ? _nextArlCode() : null,
+            ),
+          ),
+        );
+      },
     );
     if (result != null) {
       await _load();
@@ -176,7 +189,7 @@ class _WarehousesScreenState extends State<WarehousesScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         title: const Text(
-          'Warehouses & Stores',
+          'Stores',
           style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
@@ -226,58 +239,75 @@ class _WarehousesScreenState extends State<WarehousesScreen> {
                       ),
                     ],
                   )
-                : ListView(
+                : ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(16, 4, 16, 100),
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: AppColors.borderPink),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.hub_rounded,
-                              color: AppColors.primary,
-                              size: 28,
+                    itemCount: _warehouses.length + 1,
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              border:
+                                  Border.all(color: AppColors.borderPink),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${_warehouses.length} Store${_warehouses.length == 1 ? '' : 's'} · $activeCount Active',
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
-                                      color: AppColors.deepInk,
-                                    ),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.hub_rounded,
+                                  color: AppColors.primary,
+                                  size: 28,
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${_warehouses.length} Store${_warehouses.length == 1 ? '' : 's'} · $activeCount Active',
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                          color: AppColors.deepInk,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      const Text(
+                                        'Tap a store to view its riders and orders.',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.softMuted,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  const SizedBox(height: 2),
-                                  const Text(
-                                    'New orders auto-route to the nearest active store with stock.',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.softMuted,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      for (final w in _warehouses)
-                        _WarehouseCard(
-                          warehouse: w,
-                          onEdit: () => _openEditor(w),
-                          onToggleActive: (v) => _toggleActive(w, v),
-                        ),
-                    ],
+                          ),
+                        );
+                      }
+                      final w = _warehouses[index - 1];
+                      return _WarehouseCard(
+                        warehouse: w,
+                        onOpen: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  AdminStoreDetailScreen(warehouse: w),
+                            ),
+                          );
+                        },
+                        onEdit: () => _openEditor(w),
+                        onToggleActive: (v) => _toggleActive(w, v),
+                      );
+                    },
                   ),
       ),
     );
@@ -287,145 +317,146 @@ class _WarehousesScreenState extends State<WarehousesScreen> {
 class _WarehouseCard extends StatelessWidget {
   const _WarehouseCard({
     required this.warehouse,
+    required this.onOpen,
     required this.onEdit,
     required this.onToggleActive,
   });
 
   final Warehouse warehouse;
+  final VoidCallback onOpen;
   final VoidCallback onEdit;
   final ValueChanged<bool> onToggleActive;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
+    final addressLine =
+        '${warehouse.address}${warehouse.pincode != null && warehouse.pincode!.isNotEmpty ? ' - ${warehouse.pincode}' : ''}';
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: warehouse.isCentral
-              ? AppColors.primary.withValues(alpha: 0.45)
-              : AppColors.borderPink,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
+        child: InkWell(
+          onTap: onOpen,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: warehouse.isCentral
+                    ? AppColors.primary.withValues(alpha: 0.45)
+                    : AppColors.borderPink,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
                             warehouse.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               fontSize: 15.5,
                               fontWeight: FontWeight.w800,
                               color: AppColors.deepInk,
                             ),
                           ),
-                        ),
-                        if (warehouse.isCentral) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Text(
-                              'CENTRAL',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                color: AppColors.primary,
-                              ),
+                          const SizedBox(height: 2),
+                          Text(
+                            warehouse.isCentral
+                                ? '${warehouse.code} · CENTRAL · ${warehouse.serviceRadiusKm.toStringAsFixed(0)} km'
+                                : '${warehouse.code} · ${warehouse.serviceRadiusKm.toStringAsFixed(0)} km',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.softMuted,
                             ),
                           ),
                         ],
-                      ],
+                      ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${warehouse.code} · Radius ${warehouse.serviceRadiusKm.toStringAsFixed(0)} km',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.softMuted,
+                    const SizedBox(width: 8),
+                    Switch.adaptive(
+                      value: warehouse.isActive,
+                      activeThumbColor: AppColors.primary,
+                      onChanged: onToggleActive,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  addressLine,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.deepInk,
+                    height: 1.35,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  warehouse.email != null && warehouse.email!.isNotEmpty
+                      ? 'Phone: ${warehouse.phone} · Login: ${warehouse.email}'
+                      : 'Phone: ${warehouse.phone}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.softMuted,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: AppColors.primary,
+                      size: 20,
+                    ),
+                    const SizedBox(width: 2),
+                    const Expanded(
+                      child: Text(
+                        'View riders & orders',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: onEdit,
+                      icon: const Icon(Icons.edit_outlined, size: 16),
+                      label: const Text('Edit'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.primary,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                     ),
                   ],
                 ),
-              ),
-              Switch(
-                value: warehouse.isActive,
-                activeThumbColor: AppColors.primary,
-                onChanged: onToggleActive,
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '${warehouse.address}${warehouse.pincode != null && warehouse.pincode!.isNotEmpty ? ' - ${warehouse.pincode}' : ''}',
-            style: const TextStyle(
-              fontSize: 12.5,
-              color: AppColors.deepInk,
-              height: 1.35,
+              ],
             ),
           ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 12,
-            runSpacing: 4,
-            children: [
-              Text(
-                'Phone: ${warehouse.phone}',
-                style: const TextStyle(fontSize: 11.5, color: AppColors.softMuted),
-              ),
-              if (warehouse.email != null && warehouse.email!.isNotEmpty)
-                Text(
-                  'Login: ${warehouse.email}',
-                  style: const TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.royalPurple,
-                  ),
-                ),
-              if (warehouse.gstin != null && warehouse.gstin!.isNotEmpty)
-                Text(
-                  'GSTIN: ${warehouse.gstin}',
-                  style: const TextStyle(fontSize: 11.5, color: AppColors.softMuted),
-                ),
-              if (warehouse.latitude != null && warehouse.longitude != null)
-                Text(
-                  'GPS: ${warehouse.latitude!.toStringAsFixed(4)}, ${warehouse.longitude!.toStringAsFixed(4)}',
-                  style: const TextStyle(fontSize: 11.5, color: AppColors.softMuted),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerRight,
-            child: OutlinedButton.icon(
-              onPressed: onEdit,
-              icon: const Icon(Icons.edit_outlined, size: 16),
-              label: const Text('Edit Store'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                side: const BorderSide(color: AppColors.borderPink),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -595,16 +626,13 @@ class _WarehouseEditorSheetState extends State<_WarehouseEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final bottom = MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + bottom),
-      child: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+      child: Form(
+        key: _formKey,
+        child: ListView(
+          shrinkWrap: true,
+          children: [
               Text(
                 widget.existing == null ? 'Add New Warehouse / Store' : 'Edit Store',
                 style: const TextStyle(
@@ -754,7 +782,7 @@ class _WarehouseEditorSheetState extends State<_WarehouseEditorSheet> {
                   border: Border.all(color: AppColors.borderPink),
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Row(
                       children: [
@@ -814,52 +842,47 @@ class _WarehouseEditorSheetState extends State<_WarehouseEditorSheet> {
                       },
                     ),
                     const SizedBox(height: 10),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _loginPassword,
-                            obscureText: _hidePassword,
-                            decoration: InputDecoration(
-                              labelText: widget.existing == null
-                                  ? 'Store Login Password*'
-                                  : 'New Password (optional)',
-                              suffixIcon: IconButton(
-                                onPressed: () => setState(() => _hidePassword = !_hidePassword),
-                                icon: Icon(
-                                  _hidePassword
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                ),
-                              ),
-                            ),
-                            validator: (v) {
-                              final pass = v ?? '';
-                              if (widget.existing == null && pass.length < 6) {
-                                return 'Min 6 characters';
-                              }
-                              if (pass.isNotEmpty && pass.length < 6) {
-                                return 'Min 6 characters';
-                              }
-                              return null;
-                            },
+                    TextFormField(
+                      controller: _loginPassword,
+                      obscureText: _hidePassword,
+                      decoration: InputDecoration(
+                        labelText: widget.existing == null
+                            ? 'Store Login Password*'
+                            : 'New Password (optional)',
+                        suffixIcon: IconButton(
+                          onPressed: () =>
+                              setState(() => _hidePassword = !_hidePassword),
+                          icon: Icon(
+                            _hidePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: OutlinedButton(
-                            onPressed: _generatePassword,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: AppColors.primary,
-                              side: const BorderSide(color: AppColors.borderPink),
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-                            ),
-                            child: const Text('Generate'),
-                          ),
+                      ),
+                      validator: (v) {
+                        final pass = v ?? '';
+                        if (widget.existing == null && pass.length < 6) {
+                          return 'Min 6 characters';
+                        }
+                        if (pass.isNotEmpty && pass.length < 6) {
+                          return 'Min 6 characters';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton.icon(
+                        onPressed: _generatePassword,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppColors.primary,
+                          side: const BorderSide(color: AppColors.borderPink),
+                          visualDensity: VisualDensity.compact,
                         ),
-                      ],
+                        icon: const Icon(Icons.autorenew_rounded, size: 18),
+                        label: const Text('Generate'),
+                      ),
                     ),
                   ],
                 ),
@@ -896,8 +919,7 @@ class _WarehouseEditorSheetState extends State<_WarehouseEditorSheet> {
                         ),
                 ),
               ),
-            ],
-          ),
+          ],
         ),
       ),
     );

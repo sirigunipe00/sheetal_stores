@@ -26,6 +26,8 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
 
   OrderDateFilter _selectedFilter = OrderDateFilter.all;
   DateTimeRange? _customRange;
+  /// 'all' | 'pending' | 'active' | 'delivered' | 'cancelled'
+  String _statusFilter = 'all';
 
   @override
   void initState() {
@@ -285,9 +287,24 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
   }
 
   List<CustomerOrder> get _filteredOrders {
-    return _orders
-        .where((o) => _selectedFilter.matches(o.createdAt, _customRange))
-        .toList();
+    return _orders.where((o) {
+      if (!_selectedFilter.matches(o.createdAt, _customRange)) return false;
+      final s = o.status.toLowerCase();
+      switch (_statusFilter) {
+        case 'pending':
+          return s == 'placed' ||
+              s == 'awaiting_payment' ||
+              o.storeStatus.toLowerCase() == 'pending';
+        case 'active':
+          return o.isActive;
+        case 'delivered':
+          return s == 'delivered';
+        case 'cancelled':
+          return s == 'cancelled';
+        default:
+          return true;
+      }
+    }).toList();
   }
 
   StoreOrder _toStoreOrder(CustomerOrder o) {
@@ -429,32 +446,74 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
             onCustomRangeChanged: (range) => setState(() => _customRange = range),
           ),
 
+          // Status filters (orders from all stores)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final entry in const [
+                    ('all', 'All'),
+                    ('pending', 'Pending'),
+                    ('active', 'Active'),
+                    ('delivered', 'Completed'),
+                    ('cancelled', 'Cancelled'),
+                  ])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(entry.$2),
+                        selected: _statusFilter == entry.$1,
+                        selectedColor: AppColors.primary,
+                        checkmarkColor: Colors.white,
+                        labelStyle: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: _statusFilter == entry.$1
+                              ? Colors.white
+                              : AppColors.royalPurple,
+                        ),
+                        side: BorderSide(
+                          color: _statusFilter == entry.$1
+                              ? AppColors.primary
+                              : AppColors.linePink,
+                        ),
+                        onSelected: (_) =>
+                            setState(() => _statusFilter = entry.$1),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+
           // Count & Status Summary
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  _selectedFilter == OrderDateFilter.all
-                      ? 'Total Orders: ${filtered.length}'
-                      : 'Filtered Orders: ${filtered.length}',
+                  'Showing ${filtered.length} order${filtered.length == 1 ? '' : 's'} (all stores)',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                     color: AppColors.softMuted,
                   ),
                 ),
-                if (_selectedFilter != OrderDateFilter.all)
+                if (_selectedFilter != OrderDateFilter.all ||
+                    _statusFilter != 'all')
                   GestureDetector(
                     onTap: () {
                       setState(() {
                         _selectedFilter = OrderDateFilter.all;
                         _customRange = null;
+                        _statusFilter = 'all';
                       });
                     },
                     child: const Text(
-                      'Clear Filter',
+                      'Clear filters',
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
@@ -465,8 +524,6 @@ class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
               ],
             ),
           ),
-
-          const SizedBox(height: 6),
 
           // List
           Expanded(
@@ -842,50 +899,62 @@ class _AdminOrderCard extends StatelessWidget {
             const SizedBox(height: 10),
           ],
 
-          // Total & Invoice
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // Total & Invoice — wraps cleanly on narrow screens
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  const Text(
-                    'Grand Total',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.softMuted,
-                    ),
-                  ),
-                  if (order.warehouseName != null &&
-                      order.warehouseName!.isNotEmpty)
-                    Text(
-                      'Store: ${order.warehouseName} · ${order.storeStatus.toUpperCase()}',
-                      style: const TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.royalPurple,
+                  const Expanded(
+                    child: Text(
+                      'Grand Total',
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.softMuted,
                       ),
                     ),
-                ],
-              ),
-              Row(
-                children: [
-                  TextButton.icon(
-                    onPressed: onOpenInvoice,
-                    icon: const Icon(Icons.receipt_outlined, size: 16),
-                    label: const Text('Invoice'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.royalPurple,
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     '₹${order.total}',
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
                       color: AppColors.primary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  if (order.warehouseName != null &&
+                      order.warehouseName!.isNotEmpty)
+                    Expanded(
+                      child: Text(
+                        'Store: ${order.warehouseName} · ${order.storeStatus.toUpperCase()}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.royalPurple,
+                        ),
+                      ),
+                    )
+                  else
+                    const Spacer(),
+                  TextButton.icon(
+                    onPressed: onOpenInvoice,
+                    icon: const Icon(Icons.receipt_outlined, size: 16),
+                    label: const Text('Invoice'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.royalPurple,
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                   ),
                 ],
