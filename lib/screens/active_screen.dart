@@ -17,6 +17,19 @@ Future<void> markPacked(BuildContext context, StoreOrder order) async {
   }
 }
 
+Future<void> verifyPickupOtp(BuildContext context, StoreOrder order, String otp) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final session = StoreScope.of(context);
+  try {
+    final message = await session.verifyPickupOtp(orderId: order.id, otp: otp);
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  } catch (_) {
+    messenger.showSnackBar(
+      SnackBar(content: Text(session.error ?? 'Could not verify pickup OTP.')),
+    );
+  }
+}
+
 class ActiveScreen extends StatelessWidget {
   const ActiveScreen({super.key});
 
@@ -54,6 +67,9 @@ class ActiveScreen extends StatelessWidget {
                 order: order,
                 acting: session.acting,
                 onPacked: () => markPacked(context, order),
+                onVerifyPickupOtp: order.isPacked && order.hasPartner && !order.isPickedUp
+                    ? (otp) => verifyPickupOtp(context, order, otp)
+                    : null,
               ),
               const SizedBox(height: 12),
             ],

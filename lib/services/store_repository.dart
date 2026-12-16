@@ -209,6 +209,10 @@ class StoreRepository {
     await _db.rpc('store_mark_packed', params: {'p_order_id': orderId});
   }
 
+  Future<void> verifyPickupOtp({required String orderId, required String otp}) async {
+    await _db.rpc('store_verify_pickup_otp', params: {'p_order_id': orderId, 'p_otp': otp});
+  }
+
   /// Orders past 60 seconds: auto-accepted (if enabled) or cancelled for the customer.
   Future<void> processDue() async {
     await _db.rpc('store_process_due');

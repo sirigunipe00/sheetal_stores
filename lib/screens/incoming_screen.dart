@@ -118,6 +118,11 @@ class _IncomingScreenState extends State<IncomingScreen> {
                           onPacked: (!isPending && _stage == _OrderStage.preparing)
                               ? () => _markReady(context, order)
                               : null,
+                          onVerifyPickupOtp: order.isPacked &&
+                                  order.hasPartner &&
+                                  !order.isPickedUp
+                              ? (otp) => verifyPickupOtp(context, order, otp)
+                              : null,
                         );
                       },
                     ),

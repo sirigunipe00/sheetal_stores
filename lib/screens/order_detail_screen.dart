@@ -120,6 +120,13 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                 onPressed: () => markPacked(context, order),
               ),
             ],
+            if (order.isPacked && order.hasPartner && !order.isPickedUp) ...[
+              const SizedBox(height: 16),
+              PickupOtpVerification(
+                acting: session.acting,
+                onVerify: (otp) => verifyPickupOtp(context, order, otp),
+              ),
+            ],
             if (order.needsResponse) ...[
               const SizedBox(height: 16),
               FilledButton.icon(

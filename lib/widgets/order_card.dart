@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:sheetal_stores/core/app_colors.dart';
 import 'package:sheetal_stores/core/format.dart';
 import 'package:sheetal_stores/models/store_order.dart';
@@ -18,6 +19,7 @@ class OrderCard extends StatelessWidget {
     this.approvedRiders = const [],
     this.assignedRider,
     this.onAssignRider,
+    this.onVerifyPickupOtp,
     this.showTimer = false,
     this.autoAccept = false,
   });
@@ -27,6 +29,7 @@ class OrderCard extends StatelessWidget {
   final VoidCallback? onAccept;
   final VoidCallback? onReject;
   final VoidCallback? onPacked;
+  final Future<void> Function(String otp)? onVerifyPickupOtp;
   final List<StoreRider> approvedRiders;
   final StoreRider? assignedRider;
   final ValueChanged<String>? onAssignRider;
@@ -211,9 +214,153 @@ class OrderCard extends StatelessWidget {
                 const SizedBox(height: 14),
                 MarkPackedButton(acting: acting, onPressed: onPacked!),
               ],
+              if (order.isPacked && order.hasPartner && !order.isPickedUp && onVerifyPickupOtp != null) ...[
+                const SizedBox(height: 14),
+                PickupOtpVerification(
+                  acting: acting,
+                  onVerify: onVerifyPickupOtp!,
+                ),
+              ],
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 4-digit partner pickup OTP entry — shared by order list cards and detail screen.
+class PickupOtpVerification extends StatefulWidget {
+  const PickupOtpVerification({
+    super.key,
+    required this.acting,
+    required this.onVerify,
+  });
+
+  final bool acting;
+  final Future<void> Function(String otp) onVerify;
+
+  @override
+  State<PickupOtpVerification> createState() => _PickupOtpVerificationState();
+}
+
+class _PickupOtpVerificationState extends State<PickupOtpVerification> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final otp = _controller.text.trim();
+    if (otp.length != 4) return;
+    await widget.onVerify(otp);
+    if (!mounted) return;
+    _controller.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = _controller.text.trim().length == 4;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFF7FB),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.borderPink),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.pin_rounded, size: 18, color: AppColors.primary),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Enter partner pickup code',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
+                    color: AppColors.ink,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Ask the delivery partner for the 4-digit code shown in their app.',
+            style: TextStyle(
+              color: AppColors.muted,
+              fontWeight: FontWeight.w600,
+              fontSize: 12,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(
+                width: 120,
+                child: TextField(
+                  controller: _controller,
+                  enabled: !widget.acting,
+                  keyboardType: TextInputType.number,
+                  maxLength: 4,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 6,
+                    color: AppColors.ink,
+                  ),
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: InputDecoration(
+                    counterText: '',
+                    hintText: '••••',
+                    filled: true,
+                    fillColor: Colors.white,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppColors.line),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppColors.borderPink),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: AppColors.primary, width: 1.6),
+                    ),
+                  ),
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: widget.acting || !ready ? null : (_) => _submit(),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: FilledButton(
+                  onPressed: widget.acting || !ready ? null : _submit,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.primary,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  child: widget.acting
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2.2, color: Colors.white),
+                        )
+                      : const Text('Verify', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

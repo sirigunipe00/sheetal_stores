@@ -659,6 +659,27 @@ class StoreSession extends ChangeNotifier {
     }
   }
 
+  Future<String> verifyPickupOtp({
+    required String orderId,
+    required String otp,
+  }) async {
+    acting = true;
+    error = null;
+    notifyListeners();
+    try {
+      await _repo.verifyPickupOtp(orderId: orderId, otp: otp);
+      await refresh();
+      return 'Pickup code verified. Order is out for delivery.';
+    } catch (failure) {
+      error = explainError(failure);
+      notifyListeners();
+      rethrow;
+    } finally {
+      acting = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> setAutoAccept(bool enabled) async {
     final current = account;
     if (current == null) return;
