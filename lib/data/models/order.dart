@@ -152,9 +152,15 @@ class CustomerOrder {
   bool get isWaitingForPartner =>
       status.toLowerCase() == 'placed' && !hasDriver;
 
-  /// Customer may cancel until the partner marks the order picked up.
+  /// Customer may cancel only before the store accepts.
   bool get canCancelBeforePickup {
     final s = status.toLowerCase();
+    if (s == 'cancelled' || s == 'delivered' || s == 'out_for_delivery') {
+      return false;
+    }
+    if (storeStatus.toLowerCase() == 'accepted') {
+      return false;
+    }
     return s == 'awaiting_payment' || s == 'placed' || s == 'preparing';
   }
 

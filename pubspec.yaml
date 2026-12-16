@@ -39,6 +39,7 @@ flutter:
     - assets/sounds/store_buzzer.wav
     - assets/sheetal_store.png
     - assets/sheetal_mart_logo.jpg
+    - shorebird.yaml
   fonts:
     - family: DM Sans
       fonts:
