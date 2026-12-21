@@ -8,8 +8,9 @@ class BuzzerService {
   static final BuzzerService instance = BuzzerService._();
 
   final AudioPlayer _player = AudioPlayer();
-  bool _playing = false;
+  bool _wantPlaying = false;
   bool _prepared = false;
+  int _token = 0;
 
   Future<void> _prepare() async {
     if (_prepared) return;
@@ -38,28 +39,36 @@ class BuzzerService {
   }
 
   Future<void> start() async {
-    if (_playing) {
-      // Already looping the store floor alert.
-      return;
-    }
-    _playing = true;
+    _wantPlaying = true;
+    final token = ++_token;
     try {
       await _prepare();
+      if (!_wantPlaying || token != _token) return;
       await _player.stop();
+      if (!_wantPlaying || token != _token) return;
       await _player.setReleaseMode(ReleaseMode.loop);
       await _player.setVolume(1);
       await _player.play(AssetSource('sounds/store_buzzer.wav'));
+      // Accept/reject may have stopped us while play() was starting.
+      if (!_wantPlaying || token != _token) {
+        await _player.stop();
+      }
     } catch (error) {
       debugPrint('[Buzzer] play failed: $error');
-      _playing = false;
-      SystemSound.play(SystemSoundType.alert);
+      if (_wantPlaying && token == _token) {
+        SystemSound.play(SystemSoundType.alert);
+      }
     }
-    await HapticFeedback.heavyImpact();
+    if (_wantPlaying && token == _token) {
+      await HapticFeedback.heavyImpact();
+    }
   }
 
   Future<void> stop() async {
-    _playing = false;
+    _wantPlaying = false;
+    _token++;
     try {
+      await _player.setReleaseMode(ReleaseMode.stop);
       await _player.stop();
     } catch (_) {}
   }
@@ -72,5 +81,5 @@ class BuzzerService {
     } catch (_) {}
   }
 
-  bool get isPlaying => _playing;
+  bool get isPlaying => _wantPlaying;
 }

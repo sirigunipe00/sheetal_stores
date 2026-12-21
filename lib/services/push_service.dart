@@ -21,9 +21,11 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     final type = data['type']?.toString();
     if (type != null && type != 'store_order') return;
 
-    // Same looping floor buzzer used inside the app (until order is accepted).
-    await BuzzerService.instance.start();
-    await StoreOrderAlertService.instance.showFromRemote(message);
+    // Local alarm notification keeps sounding until Accept/Reject cancels it.
+    await StoreOrderAlertService.instance.showFromRemote(
+      message,
+      startInAppBuzzer: false,
+    );
   } catch (e) {
     debugPrint('[FCM background] $e');
   }
@@ -93,7 +95,10 @@ class StoreOrderAlertService {
     return id.isEmpty ? null : id;
   }
 
-  Future<void> showFromRemote(RemoteMessage message) async {
+  Future<void> showFromRemote(
+    RemoteMessage message, {
+    bool startInAppBuzzer = true,
+  }) async {
     final data = message.data;
     final type = data['type']?.toString();
     if (type != null && type != 'store_order') return;
@@ -116,6 +121,7 @@ class StoreOrderAlertService {
       orderId: orderId,
       title: title,
       body: body,
+      startInAppBuzzer: startInAppBuzzer,
     );
   }
 
@@ -123,23 +129,23 @@ class StoreOrderAlertService {
     required String orderId,
     required String title,
     required String body,
+    bool startInAppBuzzer = true,
   }) async {
     if (!_ready) await init();
     if (!_markFresh(orderId)) {
-      // Still ensure the floor buzzer is ringing for this pending order.
-      unawaited(BuzzerService.instance.start());
+      if (startInAppBuzzer) unawaited(BuzzerService.instance.start());
       return;
     }
 
     final id = _notifIdFor(orderId);
     _activeOrderIds.add(orderId);
 
-    // Play notification sound once; continuous ringing is BuzzerService only
-    // (so Accept can stop it cleanly).
+    // FLAG_INSISTENT (4): Android repeats the buzzer until this notification
+    // is cancelled on Accept or Reject — including when the app is closed.
     final android = AndroidNotificationDetails(
       channelId,
       'Store order alerts',
-      channelDescription: 'New store order alert',
+      channelDescription: 'Repeats the store buzzer until the order is handled',
       importance: Importance.max,
       priority: Priority.max,
       category: AndroidNotificationCategory.alarm,
@@ -147,8 +153,11 @@ class StoreOrderAlertService {
       playSound: true,
       enableVibration: true,
       fullScreenIntent: true,
+      ongoing: true,
+      autoCancel: false,
       audioAttributesUsage: AudioAttributesUsage.alarm,
       sound: const RawResourceAndroidNotificationSound('store_buzzer'),
+      additionalFlags: Int32List.fromList(const [4]),
       vibrationPattern: Int64List.fromList(
         [0, 800, 400, 800, 400, 800, 400, 1000],
       ),
@@ -168,8 +177,11 @@ class StoreOrderAlertService {
       payload: orderId,
     );
 
-    // Same looping asset used by the in-app preparing timer.
-    await BuzzerService.instance.start();
+    // In-app loop only while the process is open. Closed-app ringing is the
+    // insistent notification above, which Accept/Reject cancels.
+    if (startInAppBuzzer) {
+      await BuzzerService.instance.start();
+    }
   }
 
   Future<void> cancelOrderAlert(String orderId) async {
@@ -258,7 +270,6 @@ class PushService {
     _openedSub = FirebaseMessaging.onMessageOpenedApp.listen((message) {
       final orderId = _orderIdOf(message);
       if (orderId == null) return;
-      unawaited(BuzzerService.instance.start());
       unawaited(session.handlePushOrder(orderId, forceIncoming: true));
     });
 
@@ -266,7 +277,6 @@ class PushService {
       final launch = await StoreOrderAlertService.instance.takeLaunchOrderId();
       if (launch != null) {
         await Future<void>.delayed(const Duration(milliseconds: 700));
-        await BuzzerService.instance.start();
         await session.handlePushOrder(launch, forceIncoming: true);
         return;
       }
@@ -274,7 +284,6 @@ class PushService {
       final orderId = _orderIdOf(initial);
       if (orderId == null) return;
       await Future<void>.delayed(const Duration(milliseconds: 700));
-      await BuzzerService.instance.start();
       await session.handlePushOrder(orderId, forceIncoming: true);
     }());
   }

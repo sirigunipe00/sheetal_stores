@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:sheetal_stores/core/app_colors.dart';
@@ -92,7 +93,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _submit() async {
     if (_isForgot) {
-      await _sendResetEmail();
+      await _updatePasswordDirect();
       return;
     }
     if (_isReset) {
@@ -127,37 +128,78 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  Future<void> _sendResetEmail() async {
+  /// Updates this user's password in Supabase Auth. No reset email / link.
+  Future<void> _updatePasswordDirect() async {
     final email = _email.text.trim();
-    if (!_validEmail(email)) {
-      setState(() {
-        _error = 'Please enter a valid email address.';
-        _info = null;
-      });
-      return;
-    }
+    final password = _password.text;
+    final confirm = _confirmPassword.text;
 
+    String? error;
+    if (!_validEmail(email)) {
+      error = 'Please enter a valid email address.';
+    } else if (password.length < 6) {
+      error = 'Password must be at least 6 characters.';
+    } else if (password != confirm) {
+      error = 'Passwords do not match.';
+    }
     setState(() {
-      _localBusy = true;
-      _error = null;
+      _error = error;
       _info = null;
     });
+    if (error != null) return;
+
+    setState(() => _localBusy = true);
 
     try {
-      PasswordRecoveryGate.clear();
-      await Supabase.instance.client.auth.resetPasswordForEmail(
-        email,
-        redirectTo: AuthRedirect.url,
+      final res = await Supabase.instance.client.functions.invoke(
+        'store-reset-password',
+        body: {
+          'email': email,
+          'password': password,
+        },
       );
+
+      final raw = res.data;
+      Map<String, dynamic>? map;
+      if (raw is Map) {
+        map = Map<String, dynamic>.from(raw);
+      } else if (raw is String && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) map = Map<String, dynamic>.from(decoded);
+      }
+
+      if (res.status >= 400 || map?['ok'] != true) {
+        final msg = map?['error']?.toString() ??
+            'Could not update password. Try again or contact admin.';
+        if (!mounted) return;
+        setState(() => _error = msg);
+        return;
+      }
+
       if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      _password.clear();
+      _confirmPassword.clear();
       setState(() {
-        _info =
-            'If an account exists for $email, we sent a reset link. '
-            'Open that email on this phone to set a new password.';
+        _mode = AuthMode.signIn;
+        _info = 'Password updated. Sign in with your new password.';
       });
-    } on AuthException catch (e) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text('Password updated. Please sign in.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } on FunctionException catch (e) {
       if (!mounted) return;
-      setState(() => _error = explainError(e));
+      final details = e.details;
+      String msg = 'Could not update password.';
+      if (details is Map && details['error'] != null) {
+        msg = details['error'].toString();
+      } else if (details is String && details.isNotEmpty) {
+        msg = details;
+      }
+      setState(() => _error = msg);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = explainError(e));
@@ -234,20 +276,20 @@ class _AuthScreenState extends State<AuthScreen> {
 
   String get _cardSubtitle => switch (_mode) {
         AuthMode.forgotPassword =>
-          'We will email a reset link. Open it on this phone.',
+          'Enter your store email, then set a new password.',
         AuthMode.resetPassword =>
           'Enter a new password for your store account.',
         AuthMode.signIn => 'Use your store or admin email and password.',
       };
 
   String get _buttonLabel => switch (_mode) {
-        AuthMode.forgotPassword => 'Send reset link',
+        AuthMode.forgotPassword => 'Update password',
         AuthMode.resetPassword => 'Save new password',
         AuthMode.signIn => 'Sign in',
       };
 
   IconData get _buttonIcon => switch (_mode) {
-        AuthMode.forgotPassword => Icons.mark_email_read_outlined,
+        AuthMode.forgotPassword => Icons.lock_reset_rounded,
         AuthMode.resetPassword => Icons.lock_reset_rounded,
         AuthMode.signIn => Icons.login_rounded,
       };
@@ -304,11 +346,7 @@ class _AuthScreenState extends State<AuthScreen> {
               controller: _email,
               keyboardType: TextInputType.emailAddress,
               autocorrect: false,
-              textInputAction:
-                  _isForgot ? TextInputAction.done : TextInputAction.next,
-              onSubmitted: (_) {
-                if (_isForgot) _submit();
-              },
+              textInputAction: TextInputAction.next,
               decoration: const InputDecoration(
                 labelText: 'Store email',
                 prefixIcon: Icon(Icons.mail_outline_rounded),
@@ -316,52 +354,51 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
             const SizedBox(height: 12),
           ],
-          if (!_isForgot) ...[
+          TextField(
+            controller: _password,
+            obscureText: _hidePassword,
+            textInputAction: (_isForgot || _isReset)
+                ? TextInputAction.next
+                : TextInputAction.done,
+            onSubmitted: (_) {
+              if (!_isForgot && !_isReset) _submit();
+            },
+            decoration: InputDecoration(
+              labelText: (_isForgot || _isReset) ? 'New password' : 'Password',
+              prefixIcon: const Icon(Icons.lock_outline_rounded),
+              suffixIcon: IconButton(
+                onPressed: () =>
+                    setState(() => _hidePassword = !_hidePassword),
+                icon: Icon(
+                  _hidePassword
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                ),
+              ),
+            ),
+          ),
+          if (_isForgot || _isReset) ...[
+            const SizedBox(height: 12),
             TextField(
-              controller: _password,
-              obscureText: _hidePassword,
-              textInputAction:
-                  _isReset ? TextInputAction.next : TextInputAction.done,
-              onSubmitted: (_) {
-                if (!_isReset) _submit();
-              },
+              controller: _confirmPassword,
+              obscureText: _hideConfirmPassword,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _submit(),
               decoration: InputDecoration(
-                labelText: _isReset ? 'New password' : 'Password',
+                labelText: 'Confirm new password',
                 prefixIcon: const Icon(Icons.lock_outline_rounded),
                 suffixIcon: IconButton(
-                  onPressed: () =>
-                      setState(() => _hidePassword = !_hidePassword),
+                  onPressed: () => setState(
+                    () => _hideConfirmPassword = !_hideConfirmPassword,
+                  ),
                   icon: Icon(
-                    _hidePassword
+                    _hideConfirmPassword
                         ? Icons.visibility_outlined
                         : Icons.visibility_off_outlined,
                   ),
                 ),
               ),
             ),
-            if (_isReset) ...[
-              const SizedBox(height: 12),
-              TextField(
-                controller: _confirmPassword,
-                obscureText: _hideConfirmPassword,
-                textInputAction: TextInputAction.done,
-                onSubmitted: (_) => _submit(),
-                decoration: InputDecoration(
-                  labelText: 'Confirm new password',
-                  prefixIcon: const Icon(Icons.lock_outline_rounded),
-                  suffixIcon: IconButton(
-                    onPressed: () => setState(
-                      () => _hideConfirmPassword = !_hideConfirmPassword,
-                    ),
-                    icon: Icon(
-                      _hideConfirmPassword
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ],
           if (!_isForgot && !_isReset)
             Align(

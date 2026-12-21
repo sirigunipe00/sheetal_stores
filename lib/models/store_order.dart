@@ -159,6 +159,39 @@ class StoreOrder {
 
   int get pieceCount => items.fold<int>(0, (sum, item) => sum + item.quantity);
 
+  StoreOrder withStoreStatus(String nextStatus) {
+    return StoreOrder(
+      id: id,
+      orderNumber: orderNumber,
+      status: status,
+      storeStatus: nextStatus,
+      paymentMethod: paymentMethod,
+      paymentStatus: paymentStatus,
+      total: total,
+      subtotal: subtotal,
+      deliveryFee: deliveryFee,
+      handlingFee: handlingFee,
+      invoiceNumber: invoiceNumber,
+      customerName: customerName,
+      customerPhone: customerPhone,
+      address: address,
+      createdAt: createdAt,
+      assignedAt: assignedAt,
+      items: items,
+      driverId: driverId,
+      driverName: driverName,
+      driverPhone: driverPhone,
+      driverVehicleNumber: driverVehicleNumber,
+      rejectReason: rejectReason,
+      packedAt: packedAt,
+      storeRespondedAt: storeRespondedAt,
+      updatedAt: updatedAt,
+      driverAssignedAt: driverAssignedAt,
+      pickedUpAt: pickedUpAt,
+      deliveredAt: deliveredAt,
+    );
+  }
+
   factory StoreOrder.fromMap(Map<String, dynamic> map) {
     final created = _parseTime(map['created_at']) ?? DateTime.now();
     final assigned = _parseTime(map['store_assigned_at']) ?? created;

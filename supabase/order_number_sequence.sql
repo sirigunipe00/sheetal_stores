@@ -1,14 +1,8 @@
--- Daily order numbers: ORD-YYYYMMDD-00001 (IST calendar day).
--- Safe to re-run.
+-- Customer-facing order numbers: ORD- plus 10 digits, for example ORD-8392746150.
+-- The digits are random, so the number does not reveal daily order volume.
+-- Safe to re-run. Existing order numbers are left unchanged.
 
 begin;
-
-create table if not exists public.order_daily_counters (
-  day date primary key,
-  last_seq integer not null default 0 check (last_seq >= 0)
-);
-
-alter table public.order_daily_counters enable row level security;
 
 create or replace function public.next_order_number()
 returns text
@@ -17,16 +11,26 @@ security definer
 set search_path = public
 as $$
 declare
-  v_day date := (timezone('Asia/Kolkata', now()))::date;
-  v_seq integer;
+  v_candidate text;
+  v_attempt integer := 0;
 begin
-  insert into public.order_daily_counters as c (day, last_seq)
-  values (v_day, 1)
-  on conflict (day) do update
-    set last_seq = c.last_seq + 1
-  returning c.last_seq into v_seq;
+  loop
+    v_attempt := v_attempt + 1;
+    -- 10 digits, including leading zeroes, so every number has the same length.
+    v_candidate := 'ORD-' || lpad((floor(random() * 10000000000))::bigint::text, 10, '0');
 
-  return 'ORD-' || to_char(v_day, 'YYYYMMDD') || '-' || lpad(v_seq::text, 5, '0');
+    exit when not exists (
+      select 1
+      from public.orders o
+      where o.order_number = v_candidate
+    );
+
+    if v_attempt >= 20 then
+      raise exception 'Could not allocate a unique order number.';
+    end if;
+  end loop;
+
+  return v_candidate;
 end;
 $$;
 

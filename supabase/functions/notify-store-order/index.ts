@@ -121,8 +121,8 @@ Deno.serve(async (req) => {
 
     for (const row of uniqueByToken.values()) {
       const token = row.fcm_token!.trim();
-      // Data-only so the Flutter app shows ONE local alert with the same
-      // looping store_buzzer used in-app (until accept/reject).
+      // Android is data-only so the closed app can post a repeating buzzer
+      // notification and cancel it on Accept/Reject. iOS keeps an alert.
       const message = {
         message: {
           token,
@@ -140,20 +140,24 @@ Deno.serve(async (req) => {
           },
           android: {
             priority: "HIGH",
-            ttl: "60s",
+            ttl: "120s",
             collapseKey: `store_order_${orderId}`,
           },
           apns: {
             headers: {
               "apns-priority": "10",
-              "apns-push-type": "background",
-              "apns-expiration": String(Math.floor(Date.now() / 1000) + 60),
+              "apns-push-type": "alert",
+              "apns-expiration": String(Math.floor(Date.now() / 1000) + 120),
               "apns-collapse-id": `store_order_${orderId}`,
             },
             payload: {
               aps: {
-                contentAvailable: true,
+                alert: {
+                  title,
+                  body: bodyText,
+                },
                 sound: "default",
+                contentAvailable: true,
               },
             },
           },

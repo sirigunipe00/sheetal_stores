@@ -847,11 +847,7 @@ class StoreSession extends ChangeNotifier {
 
   Future<void> _tick() async {
     if (account == null) return;
-    if (pending.isEmpty) {
-      if (_buzzer.isPlaying) await _buzzer.stop();
-      return;
-    }
-    notifyListeners();
+    if (pending.isNotEmpty) notifyListeners();
     await _syncBuzzer();
     if (pending.any((order) => order.secondsRemaining() == 0)) {
       await _processDue();
@@ -894,6 +890,15 @@ class StoreSession extends ChangeNotifier {
   }) async {
     acting = true;
     error = null;
+    // Drop this order from pending immediately so the ticker cannot restart
+    // the buzzer while Accept/Reject is still in flight.
+    orders = [
+      for (final row in orders)
+        if (row.id == order.id)
+          row.withStoreStatus(action == 'accept' ? 'accepted' : 'rejected')
+        else
+          row,
+    ];
     notifyListeners();
     // Stop floor buzzer + system alert immediately (don't wait for refresh).
     await _buzzer.stop();
@@ -907,6 +912,7 @@ class StoreSession extends ChangeNotifier {
       await refresh();
       // Refresh may leave other pending orders; sync only after that.
       await _syncBuzzer();
+      if (pending.isEmpty) await _buzzer.stop();
       if (result.reassigned) {
         final name = result.newWarehouseName;
         return name == null || name.isEmpty
@@ -917,6 +923,8 @@ class StoreSession extends ChangeNotifier {
       return 'Order accepted. Moved to Preparing.';
     } catch (failure) {
       error = explainError(failure);
+      await refresh();
+      await _syncBuzzer();
       notifyListeners();
       rethrow;
     } finally {
