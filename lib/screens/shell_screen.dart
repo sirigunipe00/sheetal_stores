@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:sheetal_stores/core/app_colors.dart';
+import 'package:sheetal_stores/core/app_update_gate.dart';
 import 'package:sheetal_stores/core/app_responsive.dart';
 import 'package:sheetal_stores/core/format.dart';
 import 'package:sheetal_stores/screens/incoming_screen.dart';
@@ -21,6 +22,14 @@ class ShellScreen extends StatefulWidget {
 class _ShellScreenState extends State<ShellScreen> {
   int _index = 0;
   int _seenFocus = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppUpdateGate.check(context);
+    });
+  }
 
   @override
   void didChangeDependencies() {
