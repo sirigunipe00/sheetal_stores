@@ -18,7 +18,7 @@ class AdminOrdersScreen extends StatefulWidget {
 }
 
 class _AdminOrdersScreenState extends State<AdminOrdersScreen> {
-  List<CustomerOrder> _orders = [];
+  List<CustomerOrder> _orders = [];        
   List<OrderNotification> _notifications = [];
   RealtimeChannel? _notifChannel;
   bool _loading = true;

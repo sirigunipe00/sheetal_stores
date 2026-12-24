@@ -82,11 +82,8 @@ class StoreRepository {
 
     switch (statusFilter) {
       case OrderStatusFilter.all:
-        query = query.or(
-          'status.in.(placed,preparing,out_for_delivery),'
-          'store_status.eq.rejected,'
-          'and(store_status.eq.accepted,status.in.(delivered,cancelled))',
-        );
+        // All means every order for this store. Status chips apply the filters.
+        break;
       case OrderStatusFilter.pending:
         query = query.eq('store_status', 'pending').eq('status', 'placed');
       case OrderStatusFilter.preparing:
@@ -140,8 +137,7 @@ class StoreRepository {
     switch (statusFilter) {
       case HistoryStatusFilter.all:
         query = query.or(
-          'store_status.eq.rejected,'
-          'and(store_status.eq.accepted,status.in.(delivered,cancelled))',
+          'status.in.(delivered,cancelled),store_status.eq.rejected',
         );
       case HistoryStatusFilter.delivered:
         query = query.eq('store_status', 'accepted').eq('status', 'delivered');
